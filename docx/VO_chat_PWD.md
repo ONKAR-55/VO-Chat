@@ -1,0 +1,852 @@
+    # VO chat --- Phase-Wise Development Plan (PWD)
+
+**Document ID:** VO-PWD-001\
+**Version:** 0.1\
+**Status:** Draft --- pending project-owner approval\
+**Project:** VO chat\
+**Last updated:** 13 November 2026
+
+------------------------------------------------------------------------
+
+## 1. Purpose
+
+This document defines the phased implementation plan for VO chat. It is
+both:
+
+1.  A development roadmap for the project.
+2.  A work-monitoring and control document for any AI coding agent or
+    human developer.
+
+Every phase must have defined tasks, deliverables, validation evidence,
+blockers and an explicit approval checkpoint. Completing code is not
+sufficient evidence of completion.
+
+The coding agent must not silently change approved requirements,
+architecture, security decisions or scope.
+
+## 2. Project overview
+
+VO chat is a privacy-focused communication platform for Android and iOS.
+
+Its defining feature is **Secure Chat Visibility (SCV)**:
+
+-   A conversation with SCV enabled remains visible in the chat list.
+-   Opening it displays a clean, concealed message area.
+-   Message history and incoming message content remain inaccessible
+    until the local user authenticates.
+-   Authentication must gate access to protected decryption capability
+    or keys, not merely place a visual overlay over plaintext.
+-   On leaving the conversation, backgrounding the app or another
+    approved lock event, protected content must be concealed again.
+-   Notifications for protected conversations must use generic content.
+-   The design must not claim to prevent external photography,
+    compromise of a rooted/jailbroken device, or copying by an
+    authorized recipient after content is revealed.
+
+## 3. Agreed technical direction
+
+  -----------------------------------------------------------------------
+  Area                    Planned technology /    Status
+                          approach                
+  ----------------------- ----------------------- -----------------------
+  Mobile application      Flutter + Dart          Planned
+
+  Target platforms        Android and iOS         Planned
+
+  Backend                 Node.js + Express.js    Planned
+
+  Real-time communication Socket.IO / WebSockets  Planned
+
+  Primary database        PostgreSQL              Planned
+
+  Push notifications      Firebase Cloud          Planned
+                          Messaging integrated    
+                          with APNs on iOS        
+
+  Crash reporting         Firebase Crashlytics    Optional, planned for
+                                                  later integration
+
+  End-to-end encryption   Established, reviewed   Open decision
+                          protocol                
+                          implementation;         
+                          protocol/library        
+                          selection required      
+
+  Device key protection   Android Keystore and    Planned
+                          iOS Keychain / Secure   
+                          Enclave capabilities    
+
+  Local data              Encrypted local         Open decision
+                          storage; library and    
+                          schema selection        
+                          required                
+
+  Attachments             Client-side encryption  Later phase
+                          and encrypted object    
+                          storage                 
+
+  Cache / scaling         Redis only if justified Deferred
+                          by measured             
+                          requirements            
+
+  Hosting                 Backend and database    Open decision
+                          provider/region to be   
+                          approved                
+  -----------------------------------------------------------------------
+
+**Architecture constraints**
+
+-   The backend must not receive plaintext message bodies or users'
+    private messaging keys.
+-   Do not invent a custom cryptographic protocol or implement
+    cryptographic primitives from scratch.
+-   Do not store plaintext protected conversation content in ordinary
+    local storage, logs, analytics or push payloads.
+-   Keep backend and database in the same deployment region unless an
+    approved architecture decision says otherwise.
+-   Start with a modular monolith; do not introduce microservices
+    without a documented reason and owner approval.
+-   Firebase is a supporting service, not the primary chat backend or
+    message database.
+-   Do not introduce Redis, attachment storage or other infrastructure
+    before the relevant phase requires it.
+
+## 4. Phase summary
+
+  --------------------------------------------------------------------------------------
+  Phase             Name              Main outcome                Approval gate
+  ----------------- ----------------- --------------------------- ----------------------
+  0                 Project baseline  Requirements, architecture  Owner approves
+                    and decisions     and development environment baseline
+                                      baselined                   
+
+  1                 Development       Flutter app and backend     Foundation demo
+                    foundation        skeleton run locally        accepted
+
+  2                 Identity and      Secure account and device   Identity/security
+                    device management lifecycle                   review
+
+  3                 Core messaging    One-to-one real-time        Messaging demo
+                                      messaging works             accepted
+
+  4                 End-to-end        Messages are encrypted      Security design and
+                    encryption        end-to-end                  test review
+
+  5                 Secure Chat       SCV                         Mandatory SCV security
+                    Visibility        conceal/reveal/key-gating   gate
+                                      behavior works              
+
+  6                 Notifications and Safe push notifications and Notification/privacy
+                    offline delivery  message synchronization     review
+
+  7                 Reliability and   Security, performance and   Release-candidate
+                    security          recovery tests pass         approval
+                    hardening                                     
+
+  8                 Release and       Production infrastructure   Explicit release
+                    deployment        and store-ready builds      approval
+  --------------------------------------------------------------------------------------
+
+Phases may have limited overlap only when dependencies are satisfied and
+the project owner approves the overlap. Security-critical dependencies
+must not be bypassed to accelerate delivery.
+
+------------------------------------------------------------------------
+
+# 5. Detailed phase plan
+
+## Phase 0 --- Project baseline and decisions
+
+**Objective:** Establish a stable, approved baseline before
+implementation begins.
+
+### Tasks
+
+-   [ ] Review and reconcile the PRD, System Architecture and Security
+    Design documents.
+-   [ ] Record unresolved product, security and infrastructure
+    decisions.
+-   [ ] Confirm MVP scope and explicitly list out-of-scope features.
+-   [ ] Select the E2EE protocol and a maintained implementation after
+    technical/security evaluation.
+-   [ ] Select encrypted local database/storage approach.
+-   [ ] Decide authentication and account recovery model.
+-   [ ] Decide device registration, multi-device and device revocation
+    behavior.
+-   [ ] Approve hosting provider, database provider and deployment
+    region.
+-   [ ] Define development, test and production environments.
+-   [ ] Establish repository structure, branching, issue tracking and
+    secret-management rules.
+-   [ ] Define minimum supported Android and iOS versions.
+
+### Deliverables
+
+-   Approved PRD, Architecture and Security Design baselines.
+-   Architecture Decision Records (ADRs) for major open decisions.
+-   MVP scope and acceptance criteria.
+-   Development environment and repository conventions.
+
+### Exit criteria
+
+-   No unresolved decision blocks the first implementation phase.
+-   Project owner approves the technical baseline.
+-   Security-sensitive design decisions have documented rationale and
+    risks.
+
+**Approval gate:** Project owner approval required before Phase 1.
+
+## Phase 1 --- Development foundation
+
+**Objective:** Create clean, maintainable mobile and backend
+foundations.
+
+### Flutter application
+
+-   [ ] Create Flutter project with Android and iOS targets.
+-   [ ] Establish feature-oriented folder structure and application
+    entry points.
+-   [ ] Configure navigation, theme system and reusable UI components.
+-   [ ] Add environment/configuration handling without embedding
+    secrets.
+-   [ ] Establish state-management and dependency-injection approach.
+-   [ ] Configure linting, formatting and basic automated tests.
+-   [ ] Verify debug builds on Android emulator/device and iOS
+    simulator/device where available.
+
+### Backend
+
+-   [ ] Create Node.js + Express application using a modular structure.
+-   [ ] Establish configuration validation and environment separation.
+-   [ ] Add health/readiness endpoints.
+-   [ ] Configure structured, privacy-safe logging.
+-   [ ] Configure request validation, centralized error handling and
+    security headers.
+-   [ ] Establish PostgreSQL connection and migration workflow.
+-   [ ] Establish API versioning and API documentation approach.
+-   [ ] Add automated backend tests and linting.
+
+### Engineering workflow
+
+-   [ ] Add development setup documentation.
+-   [ ] Add build/test instructions.
+-   [ ] Add CI checks for formatting, linting and tests.
+-   [ ] Ensure secrets and local environment files are excluded from
+    version control.
+
+### Deliverables
+
+-   Flutter app shell running on target platforms.
+-   Backend service running locally.
+-   PostgreSQL connection and initial migration workflow.
+-   CI checks and developer setup guide.
+
+### Exit criteria
+
+-   Mobile app launches successfully on the agreed test platforms.
+-   Backend health check succeeds.
+-   Database migration can be applied from a clean database.
+-   Automated baseline tests pass.
+-   No secrets are committed.
+
+**Approval gate:** Owner accepts a foundation demonstration.
+
+## Phase 2 --- Identity and device management
+
+**Objective:** Establish secure user identity, authentication and device
+lifecycle before messaging.
+
+### Tasks
+
+-   [ ] Finalize account registration and login requirements.
+-   [ ] Define password/session or other selected authentication
+    mechanism.
+-   [ ] Implement registration and login APIs and mobile screens.
+-   [ ] Implement secure session/token lifecycle, rotation and
+    revocation as designed.
+-   [ ] Define device identity and device registration.
+-   [ ] Associate cryptographic identity/pre-key material with devices
+    according to the selected E2EE protocol.
+-   [ ] Design secure account recovery without silently weakening E2EE.
+-   [ ] Implement logout and device removal/revocation.
+-   [ ] Add rate limiting and abuse protections for authentication
+    endpoints.
+-   [ ] Ensure authentication secrets and tokens are stored using
+    platform-appropriate secure storage.
+-   [ ] Add tests for invalid credentials, expired sessions,
+    replay/revocation and device removal.
+
+### Deliverables
+
+-   Working account registration and login.
+-   Device registration and management flow.
+-   Session lifecycle and revocation behavior.
+-   Documented account recovery model.
+-   Identity/device test report.
+
+### Exit criteria
+
+-   Users can register, sign in and sign out.
+-   Revoked sessions/devices can no longer use protected APIs.
+-   Device identity and key lifecycle match the approved protocol
+    design.
+-   Recovery behavior and its security trade-offs are documented.
+
+**Approval gate:** Owner reviews identity flows and security
+implications.
+
+## Phase 3 --- Core one-to-one messaging
+
+**Objective:** Build the basic messaging experience and reliable message
+transport before enabling production E2EE.
+
+### Tasks
+
+-   [ ] Implement user discovery/contact initiation according to
+    approved privacy requirements.
+-   [ ] Implement conversation creation and one-to-one conversation
+    listing.
+-   [ ] Define message envelope and message state model.
+-   [ ] Implement authenticated Socket.IO connection handling.
+-   [ ] Implement message submission and server-side envelope
+    validation.
+-   [ ] Implement message persistence and recipient delivery.
+-   [ ] Implement message identifiers, ordering and idempotency.
+-   [ ] Implement sent/delivered/read state only to the extent approved
+    by the privacy model.
+-   [ ] Implement reconnect and missed-message synchronization.
+-   [ ] Handle duplicate, delayed and out-of-order events.
+-   [ ] Add pagination for conversation history.
+-   [ ] Add authorization checks so users cannot access conversations
+    they do not belong to.
+-   [ ] Add tests for reconnects, duplicate submissions, unauthorized
+    access and concurrent delivery.
+
+### Deliverables
+
+-   One-to-one conversation UI.
+-   Real-time message transport.
+-   Persistent message-envelope storage.
+-   Reconnection and synchronization flow.
+-   API/event documentation and test report.
+
+### Exit criteria
+
+-   Two test accounts can exchange messages in real time.
+-   Offline recipient can synchronize missed messages after reconnect.
+-   Duplicate submissions do not create unintended duplicate messages.
+-   Conversation access controls pass tests.
+
+**Important:** Until E2EE is implemented and verified, use synthetic
+test data only. Do not represent this phase as secure production
+messaging.
+
+**Approval gate:** Owner accepts the core messaging demonstration.
+
+## Phase 4 --- End-to-end encryption
+
+**Objective:** Integrate the selected established E2EE protocol without
+exposing plaintext to the backend.
+
+### Tasks
+
+-   [ ] Complete protocol/library evaluation and record the approved
+    selection.
+-   [ ] Document identity keys, signed pre-keys, one-time pre-keys and
+    session establishment as applicable to the selected protocol.
+-   [ ] Implement client-side key generation and protected key storage.
+-   [ ] Implement secure session establishment between devices.
+-   [ ] Implement client-side message encryption and decryption using
+    the selected library.
+-   [ ] Ensure backend handles opaque encrypted envelopes only.
+-   [ ] Define key changes, device addition/removal and session reset
+    behavior.
+-   [ ] Define backup and recovery implications; do not silently back up
+    private keys to an untrusted service.
+-   [ ] Define attachment encryption requirements for the later
+    attachment phase.
+-   [ ] Add interoperability tests between supported clients/devices.
+-   [ ] Add tests for tampered envelopes, invalid keys, replay and
+    session reset.
+-   [ ] Conduct a focused cryptographic implementation review.
+
+### Deliverables
+
+-   Approved protocol integration.
+-   Client-side encryption/decryption implementation.
+-   Backend opaque-envelope handling.
+-   Key lifecycle and device-change documentation.
+-   Cryptographic test and review report.
+
+### Exit criteria
+
+-   Only intended recipient devices can decrypt messages.
+-   Backend logs, database records and network handling do not expose
+    message plaintext or private keys.
+-   Key changes and device revocation behave as documented.
+-   Security review finds no unresolved critical/high-risk
+    implementation issue.
+
+**Approval gate:** Mandatory security review before moving to SCV.
+
+## Phase 5 --- Secure Chat Visibility (SCV)
+
+**Objective:** Implement VO chat's defining feature with actual
+cryptographic access control.
+
+### Tasks
+
+-   [ ] Finalize SCV state model and supported lock events.
+-   [ ] Define per-conversation SCV settings and local enforcement
+    behavior.
+-   [ ] Keep SCV-enabled conversations visible in the conversation list.
+-   [ ] Conceal the message area when an SCV-enabled conversation is
+    opened without authorization.
+-   [ ] Ensure incoming message content remains encrypted and
+    inaccessible while concealed.
+-   [ ] Integrate native biometric authentication on Android and iOS.
+-   [ ] Gate access to protected key material or decryption capability
+    using platform-protected keys.
+-   [ ] Define secure fallback behavior when biometrics are unavailable
+    or enrollment changes.
+-   [ ] Ensure reveal authorization is short-lived and scoped to the
+    intended conversation/session.
+-   [ ] Conceal content on conversation exit.
+-   [ ] Conceal content on app backgrounding, screen/session lock and
+    other approved events.
+-   [ ] Clear sensitive in-memory state as far as platform/runtime
+    constraints permit.
+-   [ ] Prevent sensitive content from appearing in app switcher
+    snapshots where platform controls allow.
+-   [ ] Ensure generic notification content for SCV-enabled
+    conversations.
+-   [ ] Verify local cache/database behavior does not bypass SCV.
+-   [ ] Add automated and manual tests for every SCV state transition.
+-   [ ] Conduct threat-based review of bypass attempts.
+
+### Mandatory SCV test cases
+
+-   [ ] Open protected conversation: content remains concealed.
+-   [ ] Failed biometric attempt: content remains concealed.
+-   [ ] Successful biometric authentication: authorized content becomes
+    visible.
+-   [ ] Receive message while concealed: content remains concealed.
+-   [ ] Leave conversation: content is concealed again.
+-   [ ] Background the app: content is concealed according to approved
+    timing.
+-   [ ] Reopen app: previous reveal authorization is not improperly
+    reused.
+-   [ ] Reboot device: protected content remains inaccessible until
+    reauthorization.
+-   [ ] Revoke/remove device: access is denied according to the approved
+    key/session revocation design.
+-   [ ] Inspect logs, notifications, local database and app-switcher
+    preview for plaintext leakage.
+-   [ ] Test biometric unavailability, lockout and enrollment-change
+    scenarios.
+
+### Deliverables
+
+-   SCV settings and protected conversation UI.
+-   Native biometric integration.
+-   Key-gated reveal/conceal lifecycle.
+-   SCV test matrix with evidence.
+-   Updated threat model and security review.
+
+### Exit criteria
+
+-   SCV cannot be bypassed merely by navigating to another screen or
+    reading local plaintext storage.
+-   Failed or absent authentication does not reveal protected content.
+-   Approved lock events conceal content reliably.
+-   No critical/high-severity SCV issue remains unresolved.
+-   Project owner accepts the SCV demonstration and security evidence.
+
+**Approval gate:** Mandatory project-owner and security approval. This
+is a release-blocking feature.
+
+## Phase 6 --- Notifications and offline delivery
+
+**Objective:** Make messaging usable when apps are inactive without
+exposing private content.
+
+### Tasks
+
+-   [ ] Register and securely associate device push tokens with user
+    devices.
+-   [ ] Integrate Firebase Cloud Messaging for Android and the APNs
+    delivery path for iOS.
+-   [ ] Send push requests from the backend after appropriate message
+    events.
+-   [ ] Use generic notification text for protected conversations.
+-   [ ] Avoid plaintext message bodies, encryption keys and sensitive
+    SCV state in push payloads.
+-   [ ] Define notification behavior for foreground, background and
+    terminated app states.
+-   [ ] Handle token refresh, invalid tokens and device
+    logout/revocation.
+-   [ ] Ensure push is a wake-up/notification mechanism, not the
+    authoritative message store.
+-   [ ] Implement reliable synchronization after notification tap or app
+    resume.
+-   [ ] Test duplicate, delayed, dropped and out-of-order notifications.
+-   [ ] Evaluate Firebase Crashlytics for crash diagnostics with
+    privacy-safe configuration.
+-   [ ] Ensure analytics, if later enabled, do not collect message
+    content or sensitive identifiers unnecessarily.
+
+### Deliverables
+
+-   Push notification integration.
+-   Device token lifecycle.
+-   Offline synchronization behavior.
+-   Notification privacy test report.
+-   Crash reporting configuration if approved.
+
+### Exit criteria
+
+-   Online and offline notification flows work on supported platforms.
+-   Notifications do not expose protected message content.
+-   Message retrieval remains authenticated and E2EE-protected.
+-   Token revocation and refresh behavior pass tests.
+
+**Approval gate:** Owner accepts notification behavior and privacy
+review.
+
+## Phase 7 --- Reliability and security hardening
+
+**Objective:** Validate the integrated product against realistic
+failure, abuse and security scenarios.
+
+### Tasks
+
+-   [ ] Conduct end-to-end functional testing across supported
+    Android/iOS versions.
+-   [ ] Perform authorization and API security testing.
+-   [ ] Perform network interception and transport-security checks.
+-   [ ] Review local database, cache, logs, crash reports and backups
+    for data leakage.
+-   [ ] Test session expiration, token theft response and device
+    revocation.
+-   [ ] Test message delivery under poor network conditions and
+    reconnect storms.
+-   [ ] Measure backend latency, resource usage and database query
+    performance.
+-   [ ] Add database backup and restore procedures.
+-   [ ] Verify migration rollback/recovery strategy.
+-   [ ] Configure production monitoring and alerting.
+-   [ ] Add rate limits, abuse controls and operational runbooks.
+-   [ ] Conduct dependency and vulnerability scanning.
+-   [ ] Conduct an independent security review or penetration test
+    before public release.
+-   [ ] Resolve all critical/high findings or document an explicit,
+    approved risk exception.
+-   [ ] Prepare privacy policy, terms and user-facing security
+    limitations.
+
+### Deliverables
+
+-   Release-candidate build.
+-   Functional, security and performance test reports.
+-   Backup/restore evidence.
+-   Monitoring and incident-response runbooks.
+-   Updated threat model and known limitations.
+
+### Exit criteria
+
+-   No unresolved critical security defects.
+-   High-severity defects are fixed or explicitly risk-accepted by the
+    project owner with a mitigation plan.
+-   Core functional, SCV and recovery tests pass.
+-   Backup restoration and operational recovery are demonstrated.
+-   Release candidate is approved for deployment preparation.
+
+**Approval gate:** Formal release-candidate review.
+
+## Phase 8 --- Release and deployment
+
+**Objective:** Deploy production services and prepare
+store-distributable mobile builds.
+
+### Tasks
+
+-   [ ] Provision approved production backend and PostgreSQL
+    infrastructure.
+-   [ ] Configure TLS, secrets, access controls and production
+    environment variables.
+-   [ ] Configure production migrations and backup policies.
+-   [ ] Configure monitoring, alerts and operational dashboards.
+-   [ ] Configure production FCM/APNs credentials and application
+    identifiers.
+-   [ ] Build signed Android release artifact.
+-   [ ] Configure iOS signing, provisioning and archive process.
+-   [ ] Verify privacy disclosures, permissions and store metadata.
+-   [ ] Complete internal/beta distribution.
+-   [ ] Run smoke tests against production.
+-   [ ] Verify rollback and incident-response procedures.
+-   [ ] Obtain explicit project-owner approval before public release.
+
+### Deliverables
+
+-   Production backend and database.
+-   Signed Android release build.
+-   iOS release archive/build and distribution configuration.
+-   Deployment and rollback runbook.
+-   Release notes and known limitations.
+
+### Exit criteria
+
+-   Production smoke tests pass.
+-   Monitoring, backups and incident-response procedures are active.
+-   Mobile release artifacts pass platform checks.
+-   Project owner explicitly approves public release.
+
+**Approval gate:** No public release without explicit owner
+authorization.
+
+------------------------------------------------------------------------
+
+# 6. AI coding agent operating rules
+
+The AI coding agent must follow these rules throughout the project.
+
+1.  **Work phase by phase.** Do not begin a later phase while required
+    dependencies or approval gates are incomplete.
+2.  **Inspect before changing.** Review the current repository and
+    documentation before creating or modifying files.
+3.  **Plan each task.** State the intended files/components,
+    implementation approach, dependencies and tests before substantial
+    changes.
+4.  **Preserve approved decisions.** Do not change the architecture,
+    libraries, security model, database design or scope without
+    proposing the change and receiving approval.
+5.  **No invented cryptography.** Use only the approved protocol and
+    maintained implementation. Escalate uncertainty.
+6.  **No secrets in source control.** Never commit API keys, signing
+    keys, private keys, credentials or production environment files.
+7.  **Test every meaningful change.** Report exact tests run and their
+    outcomes. Do not claim tests passed if they were not run.
+8.  **Provide evidence.** Include relevant test output, screenshots,
+    logs with sensitive data removed, migration results or reproducible
+    steps.
+9.  **Do not hide failures.** Record failed tests, incomplete tasks,
+    known defects and blockers honestly.
+10. **Do not silently mark work complete.** A task becomes Completed
+    only when its acceptance criteria and evidence are supplied.
+11. **Stop at approval gates.** Summarize the phase and wait for
+    project-owner approval before crossing the gate.
+12. **Keep documentation synchronized.** Update relevant architecture,
+    API, security, setup and decision records when approved
+    implementation changes occur.
+13. **Minimize dependencies.** Explain why each new dependency is
+    required and review maintenance, licensing and security posture.
+14. **Use synthetic data during development.** Do not use real private
+    conversations or personal secrets in test environments.
+15. **Escalate security uncertainty.** If a change could expose
+    plaintext, weaken key protection, alter authentication or affect
+    SCV, stop and request review.
+
+## 7. Required task status definitions
+
+  -----------------------------------------------------------------------
+  Status                              Meaning
+  ----------------------------------- -----------------------------------
+  Pending                             Not started
+
+  In Progress                         Actively being implemented
+
+  Blocked                             Cannot proceed; blocker and
+                                      required action must be recorded
+
+  In Review                           Implementation is complete and
+                                      evidence is awaiting review
+
+  Completed                           Acceptance criteria passed and
+                                      evidence is recorded
+
+  Deferred                            Explicitly postponed with owner
+                                      approval
+
+  Rejected                            Reviewed and not accepted; reason
+                                      recorded
+  -----------------------------------------------------------------------
+
+A task must not be marked Completed solely because code was written.
+
+## 8. Work tracking template
+
+Maintain this table in the project tracker or update a copy of it for
+each phase.
+
+  -----------------------------------------------------------------------------------------
+  Task ID  Phase    Task /        Owner     Status    Evidence /    Blocker /    Approval
+                    deliverable                       test result   notes        
+  -------- -------- ------------- --------- --------- ------------- ------------ ----------
+  P0-01    0        Reconcile     Agent +   Pending   ---           ---          Pending
+                    project       Owner                                          
+                    documents                                                    
+
+  P0-02    0        Resolve E2EE  Owner +   Pending   ADR required  Security     Pending
+                    protocol      Agent                             evaluation   
+                    selection                                                    
+
+  P0-03    0        Approve       Owner     Pending   ADR required  Provider     Pending
+                    hosting and                                     decision     
+                    region                                                       
+
+  P1-01    1        Create        Agent     Pending   Build/test    ---          Pending
+                    Flutter                           evidence                   
+                    foundation                                                   
+
+  P1-02    1        Create        Agent     Pending   Health/test   ---          Pending
+                    backend                           evidence                   
+                    foundation                                                   
+  -----------------------------------------------------------------------------------------
+
+For every additional task, use a unique ID in the format
+`P<phase>-<number>`.
+
+## 9. Mandatory agent phase-completion report
+
+At the end of each phase, the agent must provide the following report:
+
+### Phase completion report
+
+-   **Phase:**
+-   **Status:** Completed / In Review / Blocked
+-   **Summary of work:**
+-   **Tasks completed:**
+-   **Tasks incomplete:**
+-   **Files created or modified:**
+-   **Dependencies added or changed:**
+-   **Tests executed:**
+-   **Test results:**
+-   **Security/privacy implications:**
+-   **Known issues:**
+-   **Blockers and decisions required:**
+-   **Evidence provided:**
+-   **Recommended next phase:**
+-   **Approval requested:** Yes / No
+
+The agent must wait for approval if the phase has an approval gate.
+
+## 10. Project-owner approval record
+
+  Phase   Review date   Decision   Conditions / comments   Approved by
+  ------- ------------- ---------- ----------------------- ---------------
+  0       ---           Pending    ---                     Project owner
+  1       ---           Pending    ---                     Project owner
+  2       ---           Pending    ---                     Project owner
+  3       ---           Pending    ---                     Project owner
+  4       ---           Pending    ---                     Project owner
+  5       ---           Pending    ---                     Project owner
+  6       ---           Pending    ---                     Project owner
+  7       ---           Pending    ---                     Project owner
+  8       ---           Pending    ---                     Project owner
+
+## 11. Change control
+
+Any proposed change to the approved plan must include:
+
+-   Change ID and date.
+-   Requirement or design being changed.
+-   Reason for the change.
+-   Impact on security, privacy, cost, schedule and compatibility.
+-   Alternatives considered.
+-   Migration or rollback implications.
+-   Project-owner decision.
+
+Until approved, the current baseline remains authoritative.
+
+## 12. Open decisions register
+
+The following decisions must be resolved and recorded before their
+dependent implementation work begins.
+
+  -------------------------------------------------------------------------
+  Decision ID       Decision            Required by       Status
+  ----------------- ------------------- ----------------- -----------------
+  D-01              Select and approve  Phase 2/4         Open
+                    E2EE                                  
+                    protocol/library                      
+
+  D-02              Select encrypted    Phase 1/4/5       Open
+                    local                                 
+                    database/storage                      
+
+  D-03              Finalize account    Phase 2           Open
+                    recovery model                        
+
+  D-04              Finalize            Phase 2/4         Open
+                    multi-device and                      
+                    device revocation                     
+                    behavior                              
+
+  D-05              Select backend      Phase 1/8         Open
+                    hosting provider                      
+                    and deployment                        
+                    region                                
+
+  D-06              Select PostgreSQL   Phase 1/8         Open
+                    hosting and backup                    
+                    approach                              
+
+  D-07              Define biometric    Phase 5           Open
+                    fallback and                          
+                    enrollment-change                     
+                    behavior                              
+
+  D-08              Define supported    Phase 0/1         Open
+                    platforms and                         
+                    minimum OS versions                   
+
+  D-09              Decide whether      Phase 6           Open
+                    Crashlytics is                        
+                    enabled and                           
+                    configure privacy                     
+                    controls                              
+
+  D-10              Define message      Phase 0/3         Open
+                    retention, deletion                   
+                    and metadata policy                   
+  -------------------------------------------------------------------------
+
+## 13. Definition of done
+
+The VO chat MVP is considered ready for release only when:
+
+-   Approved MVP requirements are implemented.
+-   Identity, device lifecycle and core messaging work as specified.
+-   E2EE has passed the required security review.
+-   SCV has passed its mandatory conceal/reveal and key-gating tests.
+-   Push notifications do not expose protected content.
+-   Core reliability, authorization and recovery tests pass.
+-   No unresolved critical security defect remains.
+-   Production monitoring, backup and incident-response processes are
+    ready.
+-   Required privacy and user-facing documentation is available.
+-   The project owner has approved the release.
+
+------------------------------------------------------------------------
+
+## 14. Important scope boundaries for the initial MVP
+
+Unless explicitly approved through change control, the initial MVP
+should prioritize:
+
+-   Account registration and authentication.
+-   Device registration and secure session management.
+-   One-to-one text messaging.
+-   End-to-end encryption.
+-   Secure Chat Visibility with local biometric authentication.
+-   Generic push notifications.
+-   Offline message synchronization.
+-   Basic privacy and security settings.
+
+Features such as group chats, voice/video calls, stories, public
+channels, advanced media sharing, message reactions, disappearing
+messages and large-scale distributed infrastructure should remain
+outside the initial MVP until separately prioritized.
+
+**Document status:** Draft v0.1. This plan becomes the working baseline
+only after project-owner approval.
