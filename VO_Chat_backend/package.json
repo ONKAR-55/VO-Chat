@@ -1,15 +1,26 @@
 {
   "name": "vo_chat_backend",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "VO Chat Backend Service - Privacy-first messaging platform",
+  "main": "dist/src/server.js",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build": "tsc",
+    "start": "node dist/src/server.js",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "tsx --test tests/**/*.test.ts",
+    "migrate": "tsx src/database/migrate.ts"
   },
-  "keywords": [],
+  "keywords": [
+    "vo-chat",
+    "messaging",
+    "e2ee",
+    "scv",
+    "privacy"
+  ],
   "author": "",
   "license": "ISC",
-  "type": "commonjs",
   "dependencies": {
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",

@@ -203,35 +203,35 @@ foundations.
 
 ### Flutter application
 
--   [ ] Create Flutter project with Android and iOS targets.
--   [ ] Establish feature-oriented folder structure and application
+-   [x] Create Flutter project with Android and iOS targets.
+-   [x] Establish feature-oriented folder structure and application
     entry points.
--   [ ] Configure navigation, theme system and reusable UI components.
--   [ ] Add environment/configuration handling without embedding
+-   [x] Configure navigation, theme system and reusable UI components.
+-   [x] Add environment/configuration handling without embedding
     secrets.
--   [ ] Establish state-management and dependency-injection approach.
--   [ ] Configure linting, formatting and basic automated tests.
--   [ ] Verify debug builds on Android emulator/device and iOS
+-   [x] Establish state-management and dependency-injection approach.
+-   [x] Configure linting, formatting and basic automated tests.
+-   [x] Verify debug builds on Android emulator/device and iOS
     simulator/device where available.
 
 ### Backend
 
--   [ ] Create Node.js + Express application using a modular structure.
--   [ ] Establish configuration validation and environment separation.
--   [ ] Add health/readiness endpoints.
--   [ ] Configure structured, privacy-safe logging.
--   [ ] Configure request validation, centralized error handling and
+-   [x] Create Node.js + Express application using a modular structure.
+-   [x] Establish configuration validation and environment separation.
+-   [x] Add health/readiness endpoints.
+-   [x] Configure structured, privacy-safe logging.
+-   [x] Configure request validation, centralized error handling and
     security headers.
--   [ ] Establish PostgreSQL connection and migration workflow.
--   [ ] Establish API versioning and API documentation approach.
--   [ ] Add automated backend tests and linting.
+-   [x] Establish PostgreSQL connection and migration workflow.
+-   [x] Establish API versioning and API documentation approach.
+-   [x] Add automated backend tests and linting.
 
 ### Engineering workflow
 
--   [ ] Add development setup documentation.
--   [ ] Add build/test instructions.
--   [ ] Add CI checks for formatting, linting and tests.
--   [ ] Ensure secrets and local environment files are excluded from
+-   [x] Add development setup documentation.
+-   [x] Add build/test instructions.
+-   [x] Add CI checks for formatting, linting and tests.
+-   [x] Ensure secrets and local environment files are excluded from
     version control.
 
 ### Deliverables
@@ -694,13 +694,13 @@ each phase.
                     hosting and                                     decision     
                     region                                                       
 
-  P1-01    1        Create        Agent     Pending   Build/test    ---          Pending
-                    Flutter                           evidence                   
-                    foundation                                                   
+  P1-01    1        Create        Agent     Completed Flutter       ---          Pending
+                    Flutter                         analyze/test/              
+                    foundation                      build pass                 
 
-  P1-02    1        Create        Agent     Pending   Health/test   ---          Pending
-                    backend                           evidence                   
-                    foundation                                                   
+  P1-02    1        Create        Agent     Completed Health & 10   ---          Pending
+                    backend                         backend tests              
+                    foundation                      pass, build OK             
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format

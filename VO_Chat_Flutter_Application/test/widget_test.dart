@@ -1,30 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:vo_chat/main.dart';
+import 'package:vo_chat/app/app.dart';
+import 'package:vo_chat/core/config/app_config.dart';
+import 'package:vo_chat/core/di/service_locator.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUp(() async {
+    await sl.reset();
+    await setupServiceLocator(
+      config: const AppConfig(
+        environment: Environment.dev,
+        appName: 'VO Chat Test',
+        apiBaseUrl: 'http://localhost:3000/api/v1',
+        socketBaseUrl: 'http://localhost:3000',
+        enableDebugLogging: false,
+      ),
+    );
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  tearDown(() async {
+    await sl.reset();
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('VoChatApp renders landing screen with title and buttons', (WidgetTester tester) async {
+    await tester.pumpWidget(const VoChatApp());
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Verify app brand and welcome content
+    expect(find.text('VO Chat'), findsOneWidget);
+    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Settings & Privacy Info'), findsOneWidget);
+
+    // Tap Get Started to navigate to conversations screen
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Conversations'), findsOneWidget);
+    expect(find.text('No conversations yet'), findsOneWidget);
   });
 }
