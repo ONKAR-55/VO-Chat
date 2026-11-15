@@ -258,22 +258,22 @@ lifecycle before messaging.
 
 ### Tasks
 
--   [ ] Finalize account registration and login requirements.
--   [ ] Define password/session or other selected authentication
+-   [x] Finalize account registration and login requirements.
+-   [x] Define password/session or other selected authentication
     mechanism.
--   [ ] Implement registration and login APIs and mobile screens.
--   [ ] Implement secure session/token lifecycle, rotation and
+-   [x] Implement registration and login APIs and mobile screens.
+-   [x] Implement secure session/token lifecycle, rotation and
     revocation as designed.
--   [ ] Define device identity and device registration.
--   [ ] Associate cryptographic identity/pre-key material with devices
+-   [x] Define device identity and device registration.
+-   [x] Associate cryptographic identity/pre-key material with devices
     according to the selected E2EE protocol.
--   [ ] Design secure account recovery without silently weakening E2EE.
--   [ ] Implement logout and device removal/revocation.
--   [ ] Add rate limiting and abuse protections for authentication
+-   [x] Design secure account recovery without silently weakening E2EE.
+-   [x] Implement logout and device removal/revocation.
+-   [x] Add rate limiting and abuse protections for authentication
     endpoints.
--   [ ] Ensure authentication secrets and tokens are stored using
+-   [x] Ensure authentication secrets and tokens are stored using
     platform-appropriate secure storage.
--   [ ] Add tests for invalid credentials, expired sessions,
+-   [x] Add tests for invalid credentials, expired sessions,
     replay/revocation and device removal.
 
 ### Deliverables
@@ -694,13 +694,21 @@ each phase.
                     hosting and                                     decision     
                     region                                                       
 
-  P1-01    1        Create        Agent     Completed Flutter       ---          Pending
+  P1-01    1        Create        Agent     Completed Flutter       ---          Approved
                     Flutter                         analyze/test/              
                     foundation                      build pass                 
 
-  P1-02    1        Create        Agent     Completed Health & 10   ---          Pending
+  P1-02    1        Create        Agent     Completed Health & 10   ---          Approved
                     backend                         backend tests              
                     foundation                      pass, build OK             
+
+  P2-01    2        Backend auth, Agent     Completed 15/15 tests   ---          Pending
+                    sessions &                      pass, JWT &                
+                    devices                         scrypt OK                  
+
+  P2-02    2        Mobile auth   Agent     Completed 13/13 tests   ---          Pending
+                    state, login,                   pass, UI &                 
+                    register &                      models OK                  
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format
@@ -734,8 +742,8 @@ The agent must wait for approval if the phase has an approval gate.
 
   Phase   Review date   Decision   Conditions / comments   Approved by
   ------- ------------- ---------- ----------------------- ---------------
-  0       ---           Pending    ---                     Project owner
-  1       ---           Pending    ---                     Project owner
+  0       ---           Approved   Baseline approved       Project owner
+  1       15 Nov 2026   Approved   Phase 1 foundation demo accepted Project owner
   2       ---           Pending    ---                     Project owner
   3       ---           Pending    ---                     Project owner
   4       ---           Pending    ---                     Project owner

@@ -21,20 +21,23 @@ void main() {
     await sl.reset();
   });
 
-  testWidgets('VoChatApp renders landing screen with title and buttons', (WidgetTester tester) async {
+  testWidgets('VoChatApp renders landing screen and navigates to sign in', (WidgetTester tester) async {
     await tester.pumpWidget(const VoChatApp());
     await tester.pumpAndSettle();
 
     // Verify app brand and welcome content
     expect(find.text('VO Chat'), findsOneWidget);
-    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
     expect(find.text('Settings & Privacy Info'), findsOneWidget);
 
-    // Tap Get Started to navigate to conversations screen
-    await tester.tap(find.text('Get Started'));
+    // Tap Sign In button to navigate to Login screen
+    await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Conversations'), findsOneWidget);
-    expect(find.text('No conversations yet'), findsOneWidget);
+    // Verify Login Screen widgets
+    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.text('Phone Number'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
   });
 }

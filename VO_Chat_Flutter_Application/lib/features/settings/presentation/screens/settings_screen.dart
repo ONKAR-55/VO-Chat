@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/config/app_config.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/platform/platform_info.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
+import '../../../authentication/presentation/providers/auth_provider.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -12,6 +16,7 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final config = sl<AppConfig>();
     final platformInfo = sl<PlatformInfo>();
+    final authProvider = context.watch<AuthProvider>();
     final theme = Theme.of(context);
 
     return VoScaffold(
@@ -21,6 +26,40 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16.0),
         children: [
+          _buildSectionHeader('Account & Devices', theme),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.devices, color: AppColors.primary),
+                  title: const Text('Linked Devices'),
+                  subtitle: const Text('Manage active devices and revoke access'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(RouteNames.devices),
+                ),
+                if (authProvider.currentUser != null) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.phone_outlined, color: AppColors.primary),
+                    title: const Text('Phone Number'),
+                    trailing: Text(authProvider.currentUser!.phoneNumber),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const Icon(Icons.logout, color: AppColors.alertRed),
+                    title: const Text('Sign Out', style: TextStyle(color: AppColors.alertRed)),
+                    onTap: () async {
+                      await authProvider.logout();
+                      if (context.mounted) {
+                        context.go(RouteNames.authLanding);
+                      }
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
           _buildSectionHeader('Security & Privacy', theme),
           Card(
             child: Column(
@@ -94,6 +133,30 @@ class SettingsScreen extends StatelessWidget {
                   subtitle: Text(
                     config.apiBaseUrl,
                     style: const TextStyle(fontSize: 12),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  title: const Text('Supabase Project'),
+                  subtitle: Text(
+                    config.supabaseUrl.isNotEmpty ? config.supabaseUrl : 'Not configured (add in .env)',
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  trailing: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (config.hasSupabaseConfig ? AppColors.secureGreen : AppColors.lockAmber)
+                          .withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      config.hasSupabaseConfig ? 'CONFIGURED' : 'PENDING .ENV',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: config.hasSupabaseConfig ? AppColors.secureGreen : AppColors.lockAmber,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ],

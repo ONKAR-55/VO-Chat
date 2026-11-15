@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/widgets/vo_button.dart';
@@ -33,10 +34,7 @@ class AuthLandingScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              'VO Chat',
-              style: theme.textTheme.displayLarge,
-            ),
+            Text('VO Chat', style: theme.textTheme.displayLarge),
             const SizedBox(height: 8),
             Text(
               'Privacy-first, end-to-end encrypted messaging with Secure Chat Visibility',
@@ -47,9 +45,17 @@ class AuthLandingScreen extends StatelessWidget {
             ),
             const Spacer(),
             VoButton(
-              label: 'Get Started',
+              label: 'Sign In',
               onPressed: () {
-                context.go(RouteNames.conversations);
+                context.push(RouteNames.login);
+              },
+            ),
+            const SizedBox(height: 12),
+            VoButton(
+              label: 'Create Account',
+              variant: VoButtonVariant.secondary,
+              onPressed: () {
+                context.push(RouteNames.register);
               },
             ),
             const SizedBox(height: 12),

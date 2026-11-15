@@ -1,11 +1,3 @@
-import { Router } from 'express';
-
-export const authRouter: Router = Router();
-
-authRouter.get('/', (_req, res) => {
-  res.json({
-    module: 'authentication',
-    status: 'planned_phase_2',
-    description: 'User registration, login, session issuance and revocation',
-  });
-});
+export { authRouter } from './auth.routes.js';
+export { authService } from './auth.service.js';
+export * from './auth.schemas.js';

@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'app/app.dart';
 import 'core/di/service_locator.dart';
 import 'core/utils/app_logger.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Safely load .env file if available
+  try {
+    await dotenv.load(fileName: '.env');
+  } catch (e) {
+    // If .env file is missing or in test mode, continue with environment defaults
+    debugPrint('[CONFIG] .env file not loaded or not found ($e). Using defaults.');
+  }
 
   try {
     await setupServiceLocator();
