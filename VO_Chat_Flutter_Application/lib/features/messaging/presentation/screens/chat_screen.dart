@@ -1,0 +1,287 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../../../app/theme/app_colors.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/widgets/vo_loading_indicator.dart';
+import '../../../../core/widgets/vo_scaffold.dart';
+import '../../../authentication/presentation/providers/auth_provider.dart';
+import '../../../conversations/data/conversations_repository.dart';
+import '../../../conversations/domain/models/conversation_model.dart';
+import '../../data/messaging_repository.dart';
+import '../../data/socket_service.dart';
+import '../../domain/models/chat_message.dart';
+import '../providers/chat_provider.dart';
+
+class ChatScreen extends StatefulWidget {
+  final String conversationId;
+
+  const ChatScreen({super.key, required this.conversationId});
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen> {
+  final _textController = TextEditingController();
+  final _scrollController = ScrollController();
+  late final ChatProvider _chatProvider;
+  Conversation? _conversation;
+  bool _isLoadingConv = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _chatProvider = ChatProvider(
+      repository: sl<MessagingRepository>(),
+      socketService: sl<SocketService>(),
+    );
+
+    _loadConversationInfo();
+  }
+
+  Future<void> _loadConversationInfo() async {
+    final repo = sl<ConversationsRepository>();
+    final currentUserId = context.read<AuthProvider>().currentUser?.id ?? '';
+
+    try {
+      final conv = await repo.getConversation(widget.conversationId);
+      if (mounted) {
+        setState(() {
+          _conversation = conv;
+          _isLoadingConv = false;
+        });
+        _chatProvider.initChat(widget.conversationId, currentUserId);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _isLoadingConv = false;
+        });
+        _chatProvider.initChat(widget.conversationId, currentUserId);
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    _scrollController.dispose();
+    _chatProvider.dispose();
+    super.dispose();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 250),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _textController.text.trim();
+    if (text.isEmpty) return;
+
+    _textController.clear();
+    await _chatProvider.sendMessage(text);
+    _scrollToBottom();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final partnerTitle = _conversation?.partner.nameOrPhone ?? 'Conversation';
+
+    return ChangeNotifierProvider.value(
+      value: _chatProvider,
+      child: VoScaffold(
+        appBar: AppBar(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(partnerTitle, style: const TextStyle(fontSize: 16)),
+              if (_conversation != null)
+                Text(
+                  _conversation!.partner.phoneNumber,
+                  style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary),
+                ),
+            ],
+          ),
+          actions: [
+            if (_conversation != null)
+              IconButton(
+                icon: Icon(
+                  _conversation!.scvEnabled ? Icons.shield : Icons.shield_outlined,
+                  color: _conversation!.scvEnabled ? AppColors.secureGreen : AppColors.lightTextSecondary,
+                ),
+                tooltip: _conversation!.scvEnabled ? 'SCV Protected' : 'SCV Disabled',
+                onPressed: () async {
+                  final repo = sl<ConversationsRepository>();
+                  final newVal = !_conversation!.scvEnabled;
+                  await repo.toggleScv(_conversation!.id, newVal);
+                  setState(() {
+                    _conversation = _conversation!.copyWith(scvEnabled: newVal);
+                  });
+                },
+              ),
+          ],
+        ),
+        body: _isLoadingConv
+            ? const VoLoadingIndicator(message: 'Opening conversation...')
+            : Consumer<ChatProvider>(
+                builder: (context, provider, _) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (provider.messages.isNotEmpty) {
+                      _scrollToBottom();
+                    }
+                  });
+
+                  return Column(
+                    children: [
+                      // Message history list
+                      Expanded(
+                        child: provider.isLoading
+                            ? const VoLoadingIndicator()
+                            : provider.messages.isEmpty
+                                ? const Center(
+                                    child: Text(
+                                      'No messages yet. Say hello!',
+                                      style: TextStyle(color: AppColors.lightTextSecondary),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    controller: _scrollController,
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                                    itemCount: provider.messages.length,
+                                    itemBuilder: (context, index) {
+                                      final msg = provider.messages[index];
+                                      return _buildMessageBubble(msg);
+                                    },
+                                  ),
+                      ),
+
+                      // Text input bar
+                      _buildInputBar(),
+                    ],
+                  );
+                },
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMessageBubble(ChatMessage msg) {
+    final isMe = msg.isMe;
+
+    Widget statusIcon = const SizedBox.shrink();
+    if (isMe) {
+      statusIcon = switch (msg.deliveryStatus) {
+        MessageDeliveryStatus.sending => const SizedBox(
+            width: 12,
+            height: 12,
+            child: CircularProgressIndicator(strokeWidth: 1.5, color: Colors.white70),
+          ),
+        MessageDeliveryStatus.sent => const Icon(Icons.check, size: 14, color: Colors.white70),
+        MessageDeliveryStatus.delivered => const Icon(Icons.done_all, size: 14, color: Colors.white70),
+        MessageDeliveryStatus.read => const Icon(Icons.done_all, size: 14, color: AppColors.secureGreen),
+        MessageDeliveryStatus.failed => const Icon(Icons.error_outline, size: 14, color: AppColors.alertRed),
+      };
+    }
+
+    final timeStr =
+        '${msg.clientTimestamp.hour.toString().padLeft(2, '0')}:${msg.clientTimestamp.minute.toString().padLeft(2, '0')}';
+
+    return Align(
+      alignment: isMe ? Alignment.centerRight : Alignment.centerLeft,
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.of(context).size.width * 0.75,
+        ),
+        decoration: BoxDecoration(
+          color: isMe ? AppColors.primary : Theme.of(context).cardColor,
+          borderRadius: BorderRadius.only(
+            topLeft: const Radius.circular(14),
+            topRight: const Radius.circular(14),
+            bottomLeft: Radius.circular(isMe ? 14 : 2),
+            bottomRight: Radius.circular(isMe ? 2 : 14),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 4,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          children: [
+            Text(
+              msg.payload,
+              style: TextStyle(
+                color: isMe ? Colors.white : Theme.of(context).textTheme.bodyLarge?.color,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  timeStr,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: isMe ? Colors.white70 : AppColors.lightTextSecondary,
+                  ),
+                ),
+                if (isMe) ...[
+                  const SizedBox(width: 4),
+                  statusIcon,
+                ],
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInputBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        border: Border(
+          top: BorderSide(color: Theme.of(context).dividerColor.withValues(alpha: 0.2)),
+        ),
+      ),
+      child: SafeArea(
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _textController,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: 'Type a message...',
+                  border: InputBorder.none,
+                  contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                ),
+                onSubmitted: (_) => _sendMessage(),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.send_rounded, color: AppColors.primary),
+              onPressed: _sendMessage,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

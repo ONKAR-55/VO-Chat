@@ -3,13 +3,13 @@ import { app } from './app/app.js';
 import { env } from './config/index.js';
 import { logger } from './common/logging/index.js';
 import { closeDatabasePool } from './database/index.js';
-import { realtimeGateway } from './realtime/index.js';
+import { socketGateway } from './realtime/index.js';
 
 export function startServer(): http.Server {
   const server = http.createServer(app);
 
-  // Initialize realtime transport
-  realtimeGateway.initialize(server);
+  // Initialize realtime Socket.IO transport
+  socketGateway.initialize(server);
 
   server.listen(env.PORT, env.HOST, () => {
     logger.info(

@@ -302,24 +302,24 @@ transport before enabling production E2EE.
 
 ### Tasks
 
--   [ ] Implement user discovery/contact initiation according to
+-   [x] Implement user discovery/contact initiation according to
     approved privacy requirements.
--   [ ] Implement conversation creation and one-to-one conversation
+-   [x] Implement conversation creation and one-to-one conversation
     listing.
--   [ ] Define message envelope and message state model.
--   [ ] Implement authenticated Socket.IO connection handling.
--   [ ] Implement message submission and server-side envelope
+-   [x] Define message envelope and message state model.
+-   [x] Implement authenticated Socket.IO connection handling.
+-   [x] Implement message submission and server-side envelope
     validation.
--   [ ] Implement message persistence and recipient delivery.
--   [ ] Implement message identifiers, ordering and idempotency.
--   [ ] Implement sent/delivered/read state only to the extent approved
+-   [x] Implement message persistence and recipient delivery.
+-   [x] Implement message identifiers, ordering and idempotency.
+-   [x] Implement sent/delivered/read state only to the extent approved
     by the privacy model.
--   [ ] Implement reconnect and missed-message synchronization.
--   [ ] Handle duplicate, delayed and out-of-order events.
--   [ ] Add pagination for conversation history.
--   [ ] Add authorization checks so users cannot access conversations
+-   [x] Implement reconnect and missed-message synchronization.
+-   [x] Handle duplicate, delayed and out-of-order events.
+-   [x] Add pagination for conversation history.
+-   [x] Add authorization checks so users cannot access conversations
     they do not belong to.
--   [ ] Add tests for reconnects, duplicate submissions, unauthorized
+-   [x] Add tests for reconnects, duplicate submissions, unauthorized
     access and concurrent delivery.
 
 ### Deliverables
@@ -702,13 +702,24 @@ each phase.
                     backend                         backend tests              
                     foundation                      pass, build OK             
 
-  P2-01    2        Backend auth, Agent     Completed 15/15 tests   ---          Pending
+  P2-01    2        Backend auth, Agent     Completed 15/15 tests   ---          Approved
                     sessions &                      pass, JWT &                
                     devices                         scrypt OK                  
 
-  P2-02    2        Mobile auth   Agent     Completed 13/13 tests   ---          Pending
+  P2-02    2        Mobile auth   Agent     Completed 13/13 tests   ---          Approved
                     state, login,                   pass, UI &                 
                     register &                      models OK                  
+
+  P3-01    3        Backend core  Agent     Completed 19/19 tests   ---          In Review
+                    messaging,                      pass, Socket.IO            
+                    Socket.IO,                      & REST OK                  
+                    sequence &                                                 
+                    idempotency                                                
+
+  P3-02    3        Mobile 1:1    Agent     Completed 23/23 tests   ---          In Review
+                    conversations,                  pass, Socket &             
+                    chat UI &                       REST fallback              
+                    providers                       OK                         
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format
@@ -744,7 +755,7 @@ The agent must wait for approval if the phase has an approval gate.
   ------- ------------- ---------- ----------------------- ---------------
   0       ---           Approved   Baseline approved       Project owner
   1       15 Nov 2026   Approved   Phase 1 foundation demo accepted Project owner
-  2       ---           Pending    ---                     Project owner
+  2       16 Nov 2026   Approved   Phase 2 identity & device demo accepted Project owner
   3       ---           Pending    ---                     Project owner
   4       ---           Pending    ---                     Project owner
   5       ---           Pending    ---                     Project owner

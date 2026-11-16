@@ -9,6 +9,10 @@ import '../../features/authentication/data/auth_repository_impl.dart';
 import '../../features/authentication/domain/repositories/auth_repository.dart';
 import '../../features/authentication/presentation/providers/auth_provider.dart';
 import '../../features/devices/data/devices_repository.dart';
+import '../../features/conversations/data/conversations_repository.dart';
+import '../../features/conversations/presentation/providers/conversations_provider.dart';
+import '../../features/messaging/data/messaging_repository.dart';
+import '../../features/messaging/data/socket_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -61,6 +65,31 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<AuthProvider>()) {
     sl.registerLazySingleton<AuthProvider>(
       () => AuthProvider(sl<AuthRepository>()),
+    );
+  }
+
+  // Phase 3: Conversations & Messaging Layer
+  if (!sl.isRegistered<ConversationsRepository>()) {
+    sl.registerLazySingleton<ConversationsRepository>(
+      () => ConversationsRepositoryImpl(sl<ApiClient>()),
+    );
+  }
+
+  if (!sl.isRegistered<SocketService>()) {
+    sl.registerLazySingleton<SocketService>(
+      () => SocketServiceImpl(sl<AppConfig>()),
+    );
+  }
+
+  if (!sl.isRegistered<MessagingRepository>()) {
+    sl.registerLazySingleton<MessagingRepository>(
+      () => MessagingRepositoryImpl(sl<ApiClient>()),
+    );
+  }
+
+  if (!sl.isRegistered<ConversationsProvider>()) {
+    sl.registerLazySingleton<ConversationsProvider>(
+      () => ConversationsProvider(sl<ConversationsRepository>()),
     );
   }
 

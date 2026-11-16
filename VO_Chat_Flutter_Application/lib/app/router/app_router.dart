@@ -6,6 +6,7 @@ import '../../features/authentication/presentation/screens/login_screen.dart';
 import '../../features/authentication/presentation/screens/register_screen.dart';
 import '../../features/conversations/presentation/screens/conversations_screen.dart';
 import '../../features/devices/presentation/screens/devices_screen.dart';
+import '../../features/messaging/presentation/screens/chat_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
 
 final GoRouter appRouter = GoRouter(
@@ -26,6 +27,13 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: RouteNames.conversations,
       builder: (context, state) => const ConversationsScreen(),
+    ),
+    GoRoute(
+      path: '/chat/:id',
+      builder: (context, state) {
+        final conversationId = state.pathParameters['id'] ?? '';
+        return ChatScreen(conversationId: conversationId);
+      },
     ),
     GoRoute(
       path: RouteNames.devices,
