@@ -38,11 +38,11 @@ describe('Centralized Error and 404 Handling', () => {
   });
 
   test('GET planned modules return 200 with module status', async () => {
-    const res = await fetch(`${baseUrl}/api/v1/key-bundles`);
+    const res = await fetch(`${baseUrl}/api/v1/delivery`);
     assert.equal(res.status, 200);
 
     const body = (await res.json()) as { module: string; status: string };
-    assert.equal(body.module, 'key-bundles');
-    assert.equal(body.status, 'planned_phase_4');
+    assert.equal(body.module, 'delivery');
+    assert.equal(body.status, 'planned_phase_3');
   });
 });

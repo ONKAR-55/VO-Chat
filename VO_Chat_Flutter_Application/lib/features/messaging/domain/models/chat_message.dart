@@ -41,33 +41,47 @@ class ChatMessage {
     required this.isMe,
   });
 
-  factory ChatMessage.fromJson(Map<String, dynamic> json, {required String currentUserId}) {
+  factory ChatMessage.fromJson(
+    Map<String, dynamic> json, {
+    required String currentUserId,
+  }) {
     final sender = json['sender_id'] as String? ?? json['senderId'] as String;
     return ChatMessage(
       id: json['id'] as String,
-      conversationId: json['conversation_id'] as String? ?? json['conversationId'] as String,
+      conversationId:
+          json['conversation_id'] as String? ??
+          json['conversationId'] as String,
       senderId: sender,
-      sequenceNumber: (json['sequence_number'] as num?)?.toInt() ?? (json['sequenceNumber'] as num?)?.toInt() ?? 0,
-      envelopeType: json['envelope_type'] as String? ?? json['envelopeType'] as String? ?? 'text',
+      sequenceNumber:
+          (json['sequence_number'] as num?)?.toInt() ??
+          (json['sequenceNumber'] as num?)?.toInt() ??
+          0,
+      envelopeType:
+          json['envelope_type'] as String? ??
+          json['envelopeType'] as String? ??
+          'text',
       payload: json['payload'] as String,
       clientTimestamp: json['client_timestamp'] != null
           ? DateTime.parse(json['client_timestamp'] as String)
           : json['clientTimestamp'] != null
-              ? DateTime.parse(json['clientTimestamp'] as String)
-              : DateTime.now(),
+          ? DateTime.parse(json['clientTimestamp'] as String)
+          : DateTime.now(),
       serverTimestamp: json['server_timestamp'] != null
           ? DateTime.parse(json['server_timestamp'] as String)
           : json['serverTimestamp'] != null
-              ? DateTime.parse(json['serverTimestamp'] as String)
-              : null,
+          ? DateTime.parse(json['serverTimestamp'] as String)
+          : null,
       deliveryStatus: MessageDeliveryStatus.fromString(
-        json['delivery_status'] as String? ?? json['deliveryStatus'] as String? ?? 'sent',
+        json['delivery_status'] as String? ??
+            json['deliveryStatus'] as String? ??
+            'sent',
       ),
       isMe: sender == currentUserId,
     );
   }
 
   ChatMessage copyWith({
+    String? payload,
     MessageDeliveryStatus? deliveryStatus,
     int? sequenceNumber,
     DateTime? serverTimestamp,
@@ -77,7 +91,7 @@ class ChatMessage {
       conversationId: conversationId,
       senderId: senderId,
       sequenceNumber: sequenceNumber ?? this.sequenceNumber,
-      payload: payload,
+      payload: payload ?? this.payload,
       clientTimestamp: clientTimestamp,
       serverTimestamp: serverTimestamp ?? this.serverTimestamp,
       envelopeType: envelopeType,

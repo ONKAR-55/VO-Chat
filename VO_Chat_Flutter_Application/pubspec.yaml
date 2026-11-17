@@ -40,17 +40,17 @@ dependencies:
   http: ^1.6.0
   flutter_dotenv: ^6.0.2
   socket_io_client: ^3.1.6
+  cryptography: ^2.9.0
+  flutter_secure_storage: 9.2.4
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
-  # The "flutter_lints" package below contains a set of recommended lints to
-  # encourage good coding practices. The lint set provided by the package is
-  # activated in the `analysis_options.yaml` file located at the root of your
-  # package. See that file for information about deactivating specific lint
-  # rules and activating additional ones.
   flutter_lints: ^6.0.0
+
+dependency_overrides:
+  path_provider_foundation: 2.3.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

@@ -1,4 +1,7 @@
 import 'package:flutter/foundation.dart';
+import '../../../../core/crypto/e2ee_engine.dart';
+import '../../../../core/di/service_locator.dart';
+import '../../../messaging/data/key_bundles_remote_data_source.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -60,6 +63,7 @@ class AuthProvider extends ChangeNotifier {
       );
       _status = AuthStatus.authenticated;
       notifyListeners();
+      _publishE2eeKeysInBackground();
       return true;
     } catch (e) {
       _errorMessage = _cleanErrorMessage(e);
@@ -84,6 +88,7 @@ class AuthProvider extends ChangeNotifier {
       );
       _status = AuthStatus.authenticated;
       notifyListeners();
+      _publishE2eeKeysInBackground();
       return true;
     } catch (e) {
       _errorMessage = _cleanErrorMessage(e);
@@ -98,6 +103,20 @@ class AuthProvider extends ChangeNotifier {
     _currentUser = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
+  }
+
+  Future<void> _publishE2eeKeysInBackground() async {
+    try {
+      if (sl.isRegistered<E2eeEngine>() && sl.isRegistered<KeyBundlesRemoteDataSource>()) {
+        final engine = sl<E2eeEngine>();
+        await engine.initializeKeysIfNeeded();
+        final bundle = await engine.exportPublishableBundle();
+        final remote = sl<KeyBundlesRemoteDataSource>();
+        await remote.publishBundle(bundle);
+      }
+    } catch (_) {
+      // Background key publication failure can be retried on next session
+    }
   }
 
   String _cleanErrorMessage(dynamic error) {

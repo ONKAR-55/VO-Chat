@@ -11,8 +11,11 @@ import '../../features/authentication/presentation/providers/auth_provider.dart'
 import '../../features/devices/data/devices_repository.dart';
 import '../../features/conversations/data/conversations_repository.dart';
 import '../../features/conversations/presentation/providers/conversations_provider.dart';
+import '../../features/messaging/data/key_bundles_remote_data_source.dart';
 import '../../features/messaging/data/messaging_repository.dart';
 import '../../features/messaging/data/socket_service.dart';
+import '../crypto/e2ee_engine.dart';
+import '../crypto/e2ee_key_store.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -90,6 +93,24 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<ConversationsProvider>()) {
     sl.registerLazySingleton<ConversationsProvider>(
       () => ConversationsProvider(sl<ConversationsRepository>()),
+    );
+  }
+
+  // Phase 4: E2EE Key Management & Cryptography
+  if (!sl.isRegistered<E2eeKeyStore>()) {
+    final keyStore = SecureE2eeKeyStore();
+    sl.registerSingleton<E2eeKeyStore>(keyStore);
+  }
+
+  if (!sl.isRegistered<E2eeEngine>()) {
+    sl.registerLazySingleton<E2eeEngine>(
+      () => E2eeEngine(keyStore: sl<E2eeKeyStore>()),
+    );
+  }
+
+  if (!sl.isRegistered<KeyBundlesRemoteDataSource>()) {
+    sl.registerLazySingleton<KeyBundlesRemoteDataSource>(
+      () => KeyBundlesRemoteDataSourceImpl(sl<ApiClient>()),
     );
   }
 

@@ -350,25 +350,25 @@ exposing plaintext to the backend.
 
 ### Tasks
 
--   [ ] Complete protocol/library evaluation and record the approved
+-   [x] Complete protocol/library evaluation and record the approved
     selection.
--   [ ] Document identity keys, signed pre-keys, one-time pre-keys and
+-   [x] Document identity keys, signed pre-keys, one-time pre-keys and
     session establishment as applicable to the selected protocol.
--   [ ] Implement client-side key generation and protected key storage.
--   [ ] Implement secure session establishment between devices.
--   [ ] Implement client-side message encryption and decryption using
+-   [x] Implement client-side key generation and protected key storage.
+-   [x] Implement secure session establishment between devices.
+-   [x] Implement client-side message encryption and decryption using
     the selected library.
--   [ ] Ensure backend handles opaque encrypted envelopes only.
--   [ ] Define key changes, device addition/removal and session reset
+-   [x] Ensure backend handles opaque encrypted envelopes only.
+-   [x] Define key changes, device addition/removal and session reset
     behavior.
--   [ ] Define backup and recovery implications; do not silently back up
+-   [x] Define backup and recovery implications; do not silently back up
     private keys to an untrusted service.
--   [ ] Define attachment encryption requirements for the later
+-   [x] Define attachment encryption requirements for the later
     attachment phase.
--   [ ] Add interoperability tests between supported clients/devices.
--   [ ] Add tests for tampered envelopes, invalid keys, replay and
+-   [x] Add interoperability tests between supported clients/devices.
+-   [x] Add tests for tampered envelopes, invalid keys, replay and
     session reset.
--   [ ] Conduct a focused cryptographic implementation review.
+-   [x] Conduct a focused cryptographic implementation review.
 
 ### Deliverables
 
@@ -710,16 +710,24 @@ each phase.
                     state, login,                   pass, UI &                 
                     register &                      models OK                  
 
-  P3-01    3        Backend core  Agent     Completed 19/19 tests   ---          In Review
+  P3-01    3        Backend core  Agent     Completed 19/19 tests   ---          Approved
                     messaging,                      pass, Socket.IO            
                     Socket.IO,                      & REST OK                  
                     sequence &                                                 
                     idempotency                                                
 
-  P3-02    3        Mobile 1:1    Agent     Completed 23/23 tests   ---          In Review
+  P3-02    3        Mobile 1:1    Agent     Completed 23/23 tests   ---          Approved
                     conversations,                  pass, Socket &             
                     chat UI &                       REST fallback              
                     providers                       OK                         
+
+  P4-01    4        Backend key   Agent     Completed 25/25 tests   ---          In Review
+                    bundles &                       pass, OTPK claim           
+                    ciphertext relay                & replenish OK             
+
+  P4-02    4        Mobile E2EE   Agent     Completed 31/31 tests   ---          In Review
+                    engine (X3DH                    pass, Ed25519,             
+                    + AES-GCM)                      X25519 & ratchet           
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format
@@ -756,7 +764,7 @@ The agent must wait for approval if the phase has an approval gate.
   0       ---           Approved   Baseline approved       Project owner
   1       15 Nov 2026   Approved   Phase 1 foundation demo accepted Project owner
   2       16 Nov 2026   Approved   Phase 2 identity & device demo accepted Project owner
-  3       ---           Pending    ---                     Project owner
+  3       17 Nov 2026   Approved   Phase 3 messaging & Supabase migration accepted Project owner
   4       ---           Pending    ---                     Project owner
   5       ---           Pending    ---                     Project owner
   6       ---           Pending    ---                     Project owner

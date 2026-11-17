@@ -7,6 +7,8 @@ import '../../../../core/widgets/vo_scaffold.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../conversations/data/conversations_repository.dart';
 import '../../../conversations/domain/models/conversation_model.dart';
+import '../../../../core/crypto/e2ee_engine.dart';
+import '../../data/key_bundles_remote_data_source.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/socket_service.dart';
 import '../../domain/models/chat_message.dart';
@@ -34,6 +36,8 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatProvider = ChatProvider(
       repository: sl<MessagingRepository>(),
       socketService: sl<SocketService>(),
+      e2eeEngine: sl.isRegistered<E2eeEngine>() ? sl<E2eeEngine>() : null,
+      keyBundlesSource: sl.isRegistered<KeyBundlesRemoteDataSource>() ? sl<KeyBundlesRemoteDataSource>() : null,
     );
 
     _loadConversationInfo();
@@ -50,7 +54,11 @@ class _ChatScreenState extends State<ChatScreen> {
           _conversation = conv;
           _isLoadingConv = false;
         });
-        _chatProvider.initChat(widget.conversationId, currentUserId);
+        _chatProvider.initChat(
+          widget.conversationId,
+          currentUserId,
+          partnerUserId: conv.partner.id,
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -104,9 +112,21 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               Text(partnerTitle, style: const TextStyle(fontSize: 16)),
               if (_conversation != null)
-                Text(
-                  _conversation!.partner.phoneNumber,
-                  style: const TextStyle(fontSize: 12, color: AppColors.lightTextSecondary),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      _conversation!.partner.phoneNumber,
+                      style: const TextStyle(fontSize: 11, color: AppColors.lightTextSecondary),
+                    ),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.lock_outline, size: 12, color: AppColors.secureGreen),
+                    const SizedBox(width: 2),
+                    const Text(
+                      'E2EE',
+                      style: TextStyle(fontSize: 11, color: AppColors.secureGreen, fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
             ],
           ),
