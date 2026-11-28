@@ -15,6 +15,7 @@ class ChatProvider extends ChangeNotifier {
   List<ChatMessage> _messages = [];
   bool _isLoading = false;
   bool _isSending = false;
+  bool _isConcealed = false;
   String? _conversationId;
   String? _currentUserId;
   String? _partnerUserId;
@@ -31,11 +32,18 @@ class ChatProvider extends ChangeNotifier {
   List<ChatMessage> get messages => _messages;
   bool get isLoading => _isLoading;
   bool get isSending => _isSending;
+  bool get isConcealed => _isConcealed;
 
-  void initChat(String conversationId, String currentUserId, {String? partnerUserId}) {
+  void initChat(
+    String conversationId,
+    String currentUserId, {
+    String? partnerUserId,
+    bool isConcealed = false,
+  }) {
     _conversationId = conversationId;
     _currentUserId = currentUserId;
     _partnerUserId = partnerUserId;
+    _isConcealed = isConcealed;
     _messages = [];
 
     // Join room on realtime socket
@@ -49,18 +57,20 @@ class ChatProvider extends ChangeNotifier {
         var newMsg = ChatMessage.fromJson(data, currentUserId: _currentUserId!);
         final exists = _messages.any((m) => m.id == newMsg.id);
         if (!exists) {
-          if (e2eeEngine != null && !newMsg.isMe) {
-            try {
-              final decrypted = await e2eeEngine!.decryptPayload(
-                conversationId: _conversationId!,
-                envelopeRaw: newMsg.payload,
-              );
-              newMsg = newMsg.copyWith(payload: decrypted);
-            } catch (_) {}
+          // If conversation is revealed, decrypt and display
+          if (!_isConcealed) {
+            if (e2eeEngine != null && !newMsg.isMe) {
+              try {
+                final decrypted = await e2eeEngine!.decryptPayload(
+                  conversationId: _conversationId!,
+                  envelopeRaw: newMsg.payload,
+                );
+                newMsg = newMsg.copyWith(payload: decrypted);
+              } catch (_) {}
+            }
+            _messages.add(newMsg);
+            notifyListeners();
           }
-
-          _messages.add(newMsg);
-          notifyListeners();
 
           // Acknowledge delivered/read
           if (!newMsg.isMe) {
@@ -86,7 +96,21 @@ class ChatProvider extends ChangeNotifier {
       }
     });
 
-    loadMessages();
+    if (!_isConcealed) {
+      loadMessages();
+    }
+  }
+
+  Future<void> revealAndDecryptMessages() async {
+    _isConcealed = false;
+    notifyListeners();
+    await loadMessages();
+  }
+
+  void concealMessages() {
+    _isConcealed = true;
+    _messages = []; // Immediately purge decrypted plaintext from memory
+    notifyListeners();
   }
 
   Future<void> loadMessages() async {

@@ -8,10 +8,13 @@ import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../../conversations/data/conversations_repository.dart';
 import '../../../conversations/domain/models/conversation_model.dart';
 import '../../../../core/crypto/e2ee_engine.dart';
+import '../../../../core/security/biometric_auth_service.dart';
 import '../../data/key_bundles_remote_data_source.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/socket_service.dart';
 import '../../domain/models/chat_message.dart';
+import '../../../scv/presentation/controllers/scv_controller.dart';
+import '../../../scv/presentation/widgets/scv_concealed_view.dart';
 import '../providers/chat_provider.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -27,6 +30,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   late final ChatProvider _chatProvider;
+  late final ScvController _scvController;
   Conversation? _conversation;
   bool _isLoadingConv = true;
 
@@ -38,6 +42,12 @@ class _ChatScreenState extends State<ChatScreen> {
       socketService: sl<SocketService>(),
       e2eeEngine: sl.isRegistered<E2eeEngine>() ? sl<E2eeEngine>() : null,
       keyBundlesSource: sl.isRegistered<KeyBundlesRemoteDataSource>() ? sl<KeyBundlesRemoteDataSource>() : null,
+    );
+
+    _scvController = ScvController(
+      biometricService: sl.isRegistered<BiometricAuthService>()
+          ? sl<BiometricAuthService>()
+          : LocalBiometricAuthService(),
     );
 
     _loadConversationInfo();
@@ -54,10 +64,12 @@ class _ChatScreenState extends State<ChatScreen> {
           _conversation = conv;
           _isLoadingConv = false;
         });
+        _scvController.initialize(conv.scvEnabled);
         _chatProvider.initChat(
           widget.conversationId,
           currentUserId,
           partnerUserId: conv.partner.id,
+          isConcealed: conv.scvEnabled,
         );
       }
     } catch (_) {
@@ -74,8 +86,17 @@ class _ChatScreenState extends State<ChatScreen> {
   void dispose() {
     _textController.dispose();
     _scrollController.dispose();
+    _chatProvider.concealMessages();
     _chatProvider.dispose();
+    _scvController.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleScvUnlock() async {
+    final unlocked = await _scvController.requestReveal();
+    if (unlocked && mounted) {
+      await _chatProvider.revealAndDecryptMessages();
+    }
   }
 
   void _scrollToBottom() {
@@ -131,61 +152,104 @@ class _ChatScreenState extends State<ChatScreen> {
             ],
           ),
           actions: [
+            if (_conversation != null && _conversation!.scvEnabled)
+              IconButton(
+                icon: Icon(
+                  _scvController.isRevealed ? Icons.lock_open_rounded : Icons.lock_rounded,
+                  color: AppColors.secureGreen,
+                ),
+                tooltip: _scvController.isRevealed ? 'Conceal chat now' : 'Chat is concealed',
+                onPressed: () {
+                  if (_scvController.isRevealed) {
+                    _scvController.conceal();
+                    _chatProvider.concealMessages();
+                  } else {
+                    _handleScvUnlock();
+                  }
+                },
+              ),
             if (_conversation != null)
               IconButton(
                 icon: Icon(
                   _conversation!.scvEnabled ? Icons.shield : Icons.shield_outlined,
                   color: _conversation!.scvEnabled ? AppColors.secureGreen : AppColors.lightTextSecondary,
                 ),
-                tooltip: _conversation!.scvEnabled ? 'SCV Protected' : 'SCV Disabled',
+                tooltip: _conversation!.scvEnabled ? 'Disable SCV Protection' : 'Enable SCV Protection',
                 onPressed: () async {
                   final repo = sl<ConversationsRepository>();
                   final newVal = !_conversation!.scvEnabled;
                   await repo.toggleScv(_conversation!.id, newVal);
-                  setState(() {
-                    _conversation = _conversation!.copyWith(scvEnabled: newVal);
-                  });
+                  if (mounted) {
+                    setState(() {
+                      _conversation = _conversation!.copyWith(scvEnabled: newVal);
+                    });
+                    _scvController.updateScvPreference(newVal);
+                    if (newVal) {
+                      _chatProvider.concealMessages();
+                    } else {
+                      _chatProvider.revealAndDecryptMessages();
+                    }
+                  }
                 },
               ),
           ],
         ),
+        onAppBackgrounded: () {
+          if (_scvController.isScvEnabled) {
+            _scvController.conceal();
+            _chatProvider.concealMessages();
+          }
+        },
         body: _isLoadingConv
             ? const VoLoadingIndicator(message: 'Opening conversation...')
-            : Consumer<ChatProvider>(
-                builder: (context, provider, _) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (provider.messages.isNotEmpty) {
-                      _scrollToBottom();
-                    }
-                  });
+            : AnimatedBuilder(
+                animation: _scvController,
+                builder: (context, _) {
+                  if (_scvController.isConcealed) {
+                    return ScvConcealedView(
+                      onUnlockRequested: _handleScvUnlock,
+                      isAuthenticating: _scvController.state == ScvState.authenticating,
+                      errorMessage: _scvController.errorMessage,
+                    );
+                  }
 
-                  return Column(
-                    children: [
-                      // Message history list
-                      Expanded(
-                        child: provider.isLoading
-                            ? const VoLoadingIndicator()
-                            : provider.messages.isEmpty
-                                ? const Center(
-                                    child: Text(
-                                      'No messages yet. Say hello!',
-                                      style: TextStyle(color: AppColors.lightTextSecondary),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    controller: _scrollController,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-                                    itemCount: provider.messages.length,
-                                    itemBuilder: (context, index) {
-                                      final msg = provider.messages[index];
-                                      return _buildMessageBubble(msg);
-                                    },
-                                  ),
-                      ),
+                  return Consumer<ChatProvider>(
+                    builder: (context, provider, _) {
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        if (provider.messages.isNotEmpty) {
+                          _scrollToBottom();
+                        }
+                      });
 
-                      // Text input bar
-                      _buildInputBar(),
-                    ],
+                      return Column(
+                        children: [
+                          // Message history list
+                          Expanded(
+                            child: provider.isLoading
+                                ? const VoLoadingIndicator()
+                                : provider.messages.isEmpty
+                                    ? const Center(
+                                        child: Text(
+                                          'No messages yet. Say hello!',
+                                          style: TextStyle(color: AppColors.lightTextSecondary),
+                                        ),
+                                      )
+                                    : ListView.builder(
+                                        controller: _scrollController,
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+                                        itemCount: provider.messages.length,
+                                        itemBuilder: (context, index) {
+                                          final msg = provider.messages[index];
+                                          return _buildMessageBubble(msg);
+                                        },
+                                      ),
+                          ),
+
+                          // Text input bar
+                          _buildInputBar(),
+                        ],
+                      );
+                    },
                   );
                 },
               ),

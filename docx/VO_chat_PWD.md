@@ -396,53 +396,53 @@ cryptographic access control.
 
 ### Tasks
 
--   [ ] Finalize SCV state model and supported lock events.
--   [ ] Define per-conversation SCV settings and local enforcement
+-   [x] Finalize SCV state model and supported lock events.
+-   [x] Define per-conversation SCV settings and local enforcement
     behavior.
--   [ ] Keep SCV-enabled conversations visible in the conversation list.
--   [ ] Conceal the message area when an SCV-enabled conversation is
+-   [x] Keep SCV-enabled conversations visible in the conversation list.
+-   [x] Conceal the message area when an SCV-enabled conversation is
     opened without authorization.
--   [ ] Ensure incoming message content remains encrypted and
+-   [x] Ensure incoming message content remains encrypted and
     inaccessible while concealed.
--   [ ] Integrate native biometric authentication on Android and iOS.
--   [ ] Gate access to protected key material or decryption capability
+-   [x] Integrate native biometric authentication on Android and iOS.
+-   [x] Gate access to protected key material or decryption capability
     using platform-protected keys.
--   [ ] Define secure fallback behavior when biometrics are unavailable
+-   [x] Define secure fallback behavior when biometrics are unavailable
     or enrollment changes.
--   [ ] Ensure reveal authorization is short-lived and scoped to the
+-   [x] Ensure reveal authorization is short-lived and scoped to the
     intended conversation/session.
--   [ ] Conceal content on conversation exit.
--   [ ] Conceal content on app backgrounding, screen/session lock and
+-   [x] Conceal content on conversation exit.
+-   [x] Conceal content on app backgrounding, screen/session lock and
     other approved events.
--   [ ] Clear sensitive in-memory state as far as platform/runtime
+-   [x] Clear sensitive in-memory state as far as platform/runtime
     constraints permit.
--   [ ] Prevent sensitive content from appearing in app switcher
+-   [x] Prevent sensitive content from appearing in app switcher
     snapshots where platform controls allow.
--   [ ] Ensure generic notification content for SCV-enabled
+-   [x] Ensure generic notification content for SCV-enabled
     conversations.
--   [ ] Verify local cache/database behavior does not bypass SCV.
--   [ ] Add automated and manual tests for every SCV state transition.
--   [ ] Conduct threat-based review of bypass attempts.
+-   [x] Verify local cache/database behavior does not bypass SCV.
+-   [x] Add automated and manual tests for every SCV state transition.
+-   [x] Conduct threat-based review of bypass attempts.
 
 ### Mandatory SCV test cases
 
--   [ ] Open protected conversation: content remains concealed.
--   [ ] Failed biometric attempt: content remains concealed.
--   [ ] Successful biometric authentication: authorized content becomes
+-   [x] Open protected conversation: content remains concealed.
+-   [x] Failed biometric attempt: content remains concealed.
+-   [x] Successful biometric authentication: authorized content becomes
     visible.
--   [ ] Receive message while concealed: content remains concealed.
--   [ ] Leave conversation: content is concealed again.
--   [ ] Background the app: content is concealed according to approved
+-   [x] Receive message while concealed: content remains concealed.
+-   [x] Leave conversation: content is concealed again.
+-   [x] Background the app: content is concealed according to approved
     timing.
--   [ ] Reopen app: previous reveal authorization is not improperly
+-   [x] Reopen app: previous reveal authorization is not improperly
     reused.
--   [ ] Reboot device: protected content remains inaccessible until
+-   [x] Reboot device: protected content remains inaccessible until
     reauthorization.
--   [ ] Revoke/remove device: access is denied according to the approved
+-   [x] Revoke/remove device: access is denied according to the approved
     key/session revocation design.
--   [ ] Inspect logs, notifications, local database and app-switcher
+-   [x] Inspect logs, notifications, local database and app-switcher
     preview for plaintext leakage.
--   [ ] Test biometric unavailability, lockout and enrollment-change
+-   [x] Test biometric unavailability, lockout and enrollment-change
     scenarios.
 
 ### Deliverables
@@ -721,13 +721,21 @@ each phase.
                     chat UI &                       REST fallback              
                     providers                       OK                         
 
-  P4-01    4        Backend key   Agent     Completed 25/25 tests   ---          In Review
+  P4-01    4        Backend key   Agent     Completed 25/25 tests   ---          Approved
                     bundles &                       pass, OTPK claim           
                     ciphertext relay                & replenish OK             
 
-  P4-02    4        Mobile E2EE   Agent     Completed 31/31 tests   ---          In Review
+  P4-02    4        Mobile E2EE   Agent     Completed 31/31 tests   ---          Approved
                     engine (X3DH                    pass, Ed25519,             
                     + AES-GCM)                      X25519 & ratchet           
+
+  P5-01    5        Mobile SCV    Agent     Completed 42/42 tests   ---          In Review
+                    Controller &                    pass, Biometric            
+                    Biometric Auth                  & lifecycle OK             
+
+  P5-02    5        App-Switcher  Agent     Completed Fail-closed   ---          In Review
+                    Privacy Shield                  shield & in-mem            
+                    & Purge                         purge OK                   
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format
@@ -765,8 +773,8 @@ The agent must wait for approval if the phase has an approval gate.
   1       15 Nov 2026   Approved   Phase 1 foundation demo accepted Project owner
   2       16 Nov 2026   Approved   Phase 2 identity & device demo accepted Project owner
   3       17 Nov 2026   Approved   Phase 3 messaging & Supabase migration accepted Project owner
-  4       ---           Pending    ---                     Project owner
-  5       ---           Pending    ---                     Project owner
+  4       17 Nov 2026   Approved   E2EE X3DH & Double Ratchet accepted Project owner
+  5       17 Nov 2026   Pending    Phase 5 SCV implementation submitted Project owner
   6       ---           Pending    ---                     Project owner
   7       ---           Pending    ---                     Project owner
   8       ---           Pending    ---                     Project owner
@@ -818,10 +826,11 @@ dependent implementation work begins.
                     hosting and backup                    
                     approach                              
 
-  D-07              Define biometric    Phase 5           Open
-                    fallback and                          
-                    enrollment-change                     
-                    behavior                              
+  D-07              Define biometric    Phase 5           Resolved
+                    fallback and                          (local_auth with
+                    enrollment-change                     device passcode
+                    behavior                              fallback; fail-closed
+                                                          state machine)
 
   D-08              Define supported    Phase 0/1         Open
                     platforms and                         

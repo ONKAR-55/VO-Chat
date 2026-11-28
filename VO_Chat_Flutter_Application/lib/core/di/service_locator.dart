@@ -16,6 +16,7 @@ import '../../features/messaging/data/messaging_repository.dart';
 import '../../features/messaging/data/socket_service.dart';
 import '../crypto/e2ee_engine.dart';
 import '../crypto/e2ee_key_store.dart';
+import '../security/biometric_auth_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -111,6 +112,13 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<KeyBundlesRemoteDataSource>()) {
     sl.registerLazySingleton<KeyBundlesRemoteDataSource>(
       () => KeyBundlesRemoteDataSourceImpl(sl<ApiClient>()),
+    );
+  }
+
+  // Phase 5: Biometric Authentication & SCV
+  if (!sl.isRegistered<BiometricAuthService>()) {
+    sl.registerLazySingleton<BiometricAuthService>(
+      () => LocalBiometricAuthService(),
     );
   }
 
