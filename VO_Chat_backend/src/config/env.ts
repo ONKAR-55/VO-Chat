@@ -29,9 +29,10 @@ const envSchema = z.object({
     .string()
     .default('true')
     .transform((val) => val !== 'false'),
+  DB_SSL_CA: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().positive().default(20),
   DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
-  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(2000),
+  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
   
   // Auth & Token Security
   JWT_SECRET: z.string().min(16).default(DEFAULT_DEV_JWT_SECRET),
@@ -53,8 +54,9 @@ const envSchema = z.object({
     .default('false')
     .transform((val) => val === 'true'),
 
-  // Firebase FCM HTTP v1 Service Account JSON (optional for production push)
+  // Firebase FCM HTTP v1 Service Account JSON or Secret File path (for production push)
   FIREBASE_SERVICE_ACCOUNT_JSON: z.string().optional(),
+  FIREBASE_SERVICE_ACCOUNT_PATH: z.string().optional(),
 }).superRefine((data, ctx) => {
   if (data.NODE_ENV === 'production') {
     if (data.JWT_SECRET === DEFAULT_DEV_JWT_SECRET) {

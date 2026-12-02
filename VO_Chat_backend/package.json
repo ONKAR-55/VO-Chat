@@ -11,7 +11,11 @@
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test": "tsx --import ./tests/setup-test-env.ts --test tests/**/*.test.ts",
-    "migrate": "tsx src/database/migrate.ts"
+    "migrate": "tsx src/database/migrate.ts",
+    "migrate:prod": "node dist/src/database/migrate.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "keywords": [
     "vo-chat",

@@ -7,11 +7,29 @@ import { logger } from '../common/logging/index.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+async function resolveMigrationsDir(customDir?: string): Promise<string> {
+  if (customDir) return customDir;
+  const candidates = [
+    path.resolve(__dirname, '../../migrations'),
+    path.resolve(__dirname, '../../../migrations'),
+    path.resolve(process.cwd(), 'migrations'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      await fs.access(candidate);
+      return candidate;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return candidates[0];
+}
+
 export async function runMigrations(migrationsDir?: string): Promise<{
   applied: string[];
   skipped: string[];
 }> {
-  const dir = migrationsDir ?? path.resolve(__dirname, '../../migrations');
+  const dir = await resolveMigrationsDir(migrationsDir);
 
   logger.info({ dir }, 'Starting database migrations');
 
@@ -75,7 +93,7 @@ export async function runMigrations(migrationsDir?: string): Promise<{
 }
 
 // Allow direct CLI execution: node/tsx migrate.ts
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runMigrations()
     .then((result) => {
       console.log('Migrations result:', result);

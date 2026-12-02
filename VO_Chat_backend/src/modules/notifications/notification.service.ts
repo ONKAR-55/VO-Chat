@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { pool } from '../../database/index.js';
 import { env } from '../../config/index.js';
 import { logger } from '../../common/logging/index.js';
@@ -6,14 +7,26 @@ import { MockPushProvider } from './mock-push.provider.js';
 import { FcmPushProvider } from './fcm-push.provider.js';
 
 function createDefaultPushProvider(): PushProvider {
-  if (env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+  let serviceAccountRaw = env.FIREBASE_SERVICE_ACCOUNT_JSON?.trim();
+
+  if (!serviceAccountRaw && env.FIREBASE_SERVICE_ACCOUNT_PATH) {
     try {
-      return new FcmPushProvider(env.FIREBASE_SERVICE_ACCOUNT_JSON);
+      serviceAccountRaw = fs.readFileSync(env.FIREBASE_SERVICE_ACCOUNT_PATH, 'utf8').trim();
+    } catch (err) {
+      logger.error({ err }, 'Failed to read FIREBASE_SERVICE_ACCOUNT_PATH');
+    }
+  }
+
+  if (serviceAccountRaw) {
+    try {
+      return new FcmPushProvider(serviceAccountRaw);
     } catch (err) {
       logger.error({ err }, 'Failed to initialize FcmPushProvider; falling back to MockPushProvider');
     }
   } else if (env.NODE_ENV === 'production') {
-    logger.warn('FIREBASE_SERVICE_ACCOUNT_JSON not configured in production; push notifications are using MockPushProvider');
+    logger.warn(
+      'Neither FIREBASE_SERVICE_ACCOUNT_JSON nor FIREBASE_SERVICE_ACCOUNT_PATH is configured in production; push notifications are using MockPushProvider'
+    );
   }
   return new MockPushProvider();
 }

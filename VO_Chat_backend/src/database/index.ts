@@ -4,8 +4,24 @@ import { logger } from '../common/logging/index.js';
 
 const { Pool } = pg;
 
-const sslConfig = env.DB_SSL
-  ? { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED }
+const shouldUseSsl =
+  env.DB_SSL ||
+  Boolean(
+    env.DATABASE_URL &&
+      (env.DATABASE_URL.includes('supabase.') || env.DATABASE_URL.includes('sslmode='))
+  );
+
+const sslCa = env.DB_SSL_CA
+  ? env.DB_SSL_CA.includes('BEGIN CERTIFICATE')
+    ? env.DB_SSL_CA.replace(/\\n/g, '\n')
+    : Buffer.from(env.DB_SSL_CA, 'base64').toString('utf8')
+  : undefined;
+
+const sslConfig = shouldUseSsl
+  ? {
+      rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED,
+      ...(sslCa ? { ca: sslCa } : {}),
+    }
   : false;
 
 const poolConfig: pg.PoolConfig = env.DATABASE_URL
