@@ -37,7 +37,7 @@ class AuthLandingScreen extends StatelessWidget {
             Text('VO Chat', style: theme.textTheme.displayLarge),
             const SizedBox(height: 8),
             Text(
-              'Privacy-first, end-to-end encrypted messaging with Secure Chat Visibility',
+              'Privacy-first, end-to-end encrypted messaging with Secure Chat Controls in Your Hands',
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: AppColors.lightTextSecondary,
@@ -58,15 +58,7 @@ class AuthLandingScreen extends StatelessWidget {
                 context.push(RouteNames.register);
               },
             ),
-            const SizedBox(height: 12),
-            VoButton(
-              label: 'Settings & Privacy Info',
-              variant: VoButtonVariant.outline,
-              onPressed: () {
-                context.push(RouteNames.settings);
-              },
-            ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12)
           ],
         ),
       ),

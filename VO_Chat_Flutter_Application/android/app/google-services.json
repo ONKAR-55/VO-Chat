@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "77054870317",
+    "project_id": "vo-chat-e75f7",
+    "storage_bucket": "vo-chat-e75f7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:77054870317:android:d303033ecb7e14c2be09a4",
+        "android_client_info": {
+          "package_name": "com.vochat.vo_chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD8yOe-5IPnSMuFvI5Yis8EhxwFXdpKui4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

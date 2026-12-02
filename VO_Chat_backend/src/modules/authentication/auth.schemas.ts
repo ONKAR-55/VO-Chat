@@ -15,6 +15,7 @@ export const registerSchema = z.object({
     .regex(/^\+?[0-9\s\-()]+$/, 'Invalid phone number format'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
   displayName: z.string().min(1).max(64).optional(),
+  supabaseToken: z.string().min(1, 'Supabase verification token is required'),
   device: deviceSchema,
 });
 

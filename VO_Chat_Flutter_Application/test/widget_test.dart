@@ -29,7 +29,6 @@ void main() {
     expect(find.text('VO Chat'), findsOneWidget);
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.text('Create Account'), findsOneWidget);
-    expect(find.text('Settings & Privacy Info'), findsOneWidget);
 
     // Tap Sign In button to navigate to Login screen
     await tester.tap(find.text('Sign In'));

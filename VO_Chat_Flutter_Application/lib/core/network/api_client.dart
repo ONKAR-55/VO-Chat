@@ -77,6 +77,59 @@ class ApiClient {
     }
   }
 
+  Future<dynamic> put(String path, {dynamic body}) async {
+    final uri = _buildUri(path);
+    AppLogger.debug('PUT $uri');
+    try {
+      final response = await _client
+          .put(
+            uri,
+            headers: _buildHeaders(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(config.networkTimeout);
+      return _processResponse(response);
+    } on SocketException catch (e) {
+      throw NetworkException('Network connection failed: ${e.message}');
+    } on TimeoutException {
+      throw const NetworkException('Network request timed out');
+    }
+  }
+
+  Future<dynamic> patch(String path, {dynamic body}) async {
+    final uri = _buildUri(path);
+    AppLogger.debug('PATCH $uri');
+    try {
+      final response = await _client
+          .patch(
+            uri,
+            headers: _buildHeaders(),
+            body: body != null ? jsonEncode(body) : null,
+          )
+          .timeout(config.networkTimeout);
+      return _processResponse(response);
+    } on SocketException catch (e) {
+      throw NetworkException('Network connection failed: ${e.message}');
+    } on TimeoutException {
+      throw const NetworkException('Network request timed out');
+    }
+  }
+
+  Future<dynamic> delete(String path) async {
+    final uri = _buildUri(path);
+    AppLogger.debug('DELETE $uri');
+    try {
+      final response = await _client
+          .delete(uri, headers: _buildHeaders())
+          .timeout(config.networkTimeout);
+      return _processResponse(response);
+    } on SocketException catch (e) {
+      throw NetworkException('Network connection failed: ${e.message}');
+    } on TimeoutException {
+      throw const NetworkException('Network request timed out');
+    }
+  }
+
   dynamic _processResponse(http.Response response) {
     dynamic jsonBody;
     try {

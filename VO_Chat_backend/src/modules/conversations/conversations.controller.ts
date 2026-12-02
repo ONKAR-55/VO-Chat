@@ -1,6 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
 import { pool, withTransaction } from '../../database/index.js';
 import { UnauthorizedError, NotFoundError, BadRequestError } from '../../common/errors/index.js';
+import { decryptPhoneNumber } from '../../common/auth/crypto.js';
+
+function resolveDecryptedPhone(encrypted: string | null | undefined, legacy: string | null | undefined): string {
+  if (encrypted) {
+    const decrypted = decryptPhoneNumber(encrypted);
+    if (decrypted) return decrypted;
+  }
+  return legacy ?? '';
+}
 
 export async function createOrGetConversation(
   req: Request,
@@ -20,13 +29,20 @@ export async function createOrGetConversation(
     }
 
     // Check if partner exists
-    const partnerCheck = await pool.query('SELECT id, phone_number, display_name FROM users WHERE id = $1;', [
-      partnerUserId,
-    ]);
+    const partnerCheck = await pool.query<{
+      id: string;
+      phone_number_encrypted: string | null;
+      phone_number: string | null;
+      display_name: string | null;
+    }>(
+      'SELECT id, phone_number_encrypted, phone_number, display_name FROM users WHERE id = $1;',
+      [partnerUserId]
+    );
     if (partnerCheck.rows.length === 0) {
       throw new NotFoundError('Partner user not found');
     }
     const partner = partnerCheck.rows[0];
+    const partnerPhone = resolveDecryptedPhone(partner.phone_number_encrypted, partner.phone_number);
 
     // Check if direct conversation already exists between both users
     const existingRes = await pool.query<{ conversation_id: string }>(
@@ -50,7 +66,7 @@ export async function createOrGetConversation(
           type: 'direct',
           partner: {
             id: partner.id,
-            phoneNumber: partner.phone_number,
+            phoneNumber: partnerPhone,
             displayName: partner.display_name,
           },
           isNew: false,
@@ -84,7 +100,7 @@ export async function createOrGetConversation(
         type: 'direct',
         partner: {
           id: partner.id,
-          phoneNumber: partner.phone_number,
+          phoneNumber: partnerPhone,
           displayName: partner.display_name,
         },
         isNew: true,
@@ -116,6 +132,7 @@ export async function listConversations(
         cm.scv_enabled,
         cm.last_read_sequence_number,
         u.id AS partner_id,
+        u.phone_number_encrypted AS partner_phone_encrypted,
         u.phone_number AS partner_phone,
         u.display_name AS partner_name,
         (
@@ -156,7 +173,7 @@ export async function listConversations(
       unreadCount: row.unread_count,
       partner: {
         id: row.partner_id,
-        phoneNumber: row.partner_phone,
+        phoneNumber: resolveDecryptedPhone(row.partner_phone_encrypted, row.partner_phone),
         displayName: row.partner_name,
       },
       lastMessage: row.last_message,
@@ -190,8 +207,13 @@ export async function getConversation(
       throw new NotFoundError('Conversation not found or access denied');
     }
 
-    const partnerRes = await pool.query<{ id: string; phone_number: string; display_name: string }>(
-      `SELECT u.id, u.phone_number, u.display_name
+    const partnerRes = await pool.query<{
+      id: string;
+      phone_number_encrypted: string | null;
+      phone_number: string | null;
+      display_name: string | null;
+    }>(
+      `SELECT u.id, u.phone_number_encrypted, u.phone_number, u.display_name
        FROM conversation_members cm
        JOIN users u ON u.id = cm.user_id
        WHERE cm.conversation_id = $1 AND cm.user_id != $2;`,
@@ -208,7 +230,7 @@ export async function getConversation(
         partner: partner
           ? {
               id: partner.id,
-              phoneNumber: partner.phone_number,
+              phoneNumber: resolveDecryptedPhone(partner.phone_number_encrypted, partner.phone_number),
               displayName: partner.display_name,
             }
           : null,

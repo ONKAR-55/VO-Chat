@@ -7,6 +7,7 @@ abstract class AuthRepository {
     required String phoneNumber,
     required String password,
     String? displayName,
+    String? supabaseToken,
   });
   Future<AuthUser> login({
     required String phoneNumber,

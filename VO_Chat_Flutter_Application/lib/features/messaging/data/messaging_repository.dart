@@ -10,6 +10,13 @@ abstract class MessagingRepository {
     required String currentUserId,
   });
 
+  Future<List<ChatMessage>> syncMessages(
+    String conversationId, {
+    required int sinceSequence,
+    required String currentUserId,
+    int limit = 100,
+  });
+
   Future<ChatMessage> sendMessageRest({
     required String id,
     required String conversationId,
@@ -38,6 +45,29 @@ class MessagingRepositoryImpl implements MessagingRepository {
 
     final response = await apiClient.get(
       '${ApiEndpoints.messages}/$conversationId',
+      queryParams: queryParams,
+    );
+
+    final list = response['data'] as List<dynamic>;
+    return list
+        .map((item) => ChatMessage.fromJson(item as Map<String, dynamic>, currentUserId: currentUserId))
+        .toList();
+  }
+
+  @override
+  Future<List<ChatMessage>> syncMessages(
+    String conversationId, {
+    required int sinceSequence,
+    required String currentUserId,
+    int limit = 100,
+  }) async {
+    final queryParams = <String, String>{
+      'sinceSequence': sinceSequence.toString(),
+      'limit': limit.toString(),
+    };
+
+    final response = await apiClient.get(
+      '${ApiEndpoints.messages}/$conversationId/sync',
       queryParams: queryParams,
     );
 

@@ -15,7 +15,7 @@ export const authRouter: Router = Router();
 // Public auth endpoints protected by rate limiting
 authRouter.post('/register', authRateLimiter, validateRequest({ body: registerSchema }), handleRegister);
 authRouter.post('/login', authRateLimiter, validateRequest({ body: loginSchema }), handleLogin);
-authRouter.post('/refresh', validateRequest({ body: refreshSchema }), handleRefreshToken);
+authRouter.post('/refresh', authRateLimiter, validateRequest({ body: refreshSchema }), handleRefreshToken);
 
 // Authenticated session management endpoints
 authRouter.post('/logout', authenticate, handleLogout);

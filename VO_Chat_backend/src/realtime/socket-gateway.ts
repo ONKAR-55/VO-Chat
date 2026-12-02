@@ -4,6 +4,7 @@ import { env } from '../config/index.js';
 import { logger } from '../common/logging/index.js';
 import { verifyAccessToken, TokenPayload } from '../common/auth/crypto.js';
 import { pool, withTransaction } from '../database/index.js';
+import { notificationService } from '../modules/notifications/index.js';
 
 export interface ClientMessagePayload {
   id: string; // Client UUID for idempotency
@@ -21,7 +22,7 @@ export class SocketGateway {
       cors: {
         origin: env.CORS_ORIGIN === '*' ? '*' : env.CORS_ORIGIN.split(',').map((o) => o.trim()),
         methods: ['GET', 'POST'],
-        credentials: true,
+        credentials: env.CORS_ORIGIN !== '*',
       },
       pingTimeout: 20000,
       pingInterval: 25000,
@@ -40,14 +41,17 @@ export class SocketGateway {
 
         const userPayload = verifyAccessToken(token);
 
-        // Verify session is active and not revoked
-        const sessionRes = await pool.query<{ is_revoked: boolean }>(
-          'SELECT is_revoked FROM sessions WHERE id = $1;',
+        // Verify session is active, unrevoked, and not expired
+        const sessionRes = await pool.query<{ is_revoked: boolean; expires_at?: Date }>(
+          'SELECT is_revoked, expires_at FROM sessions WHERE id = $1;',
           [userPayload.sessionId]
         );
 
         if (sessionRes.rows.length === 0 || sessionRes.rows[0].is_revoked) {
           return next(new Error('Session revoked or invalid'));
+        }
+        if (sessionRes.rows[0].expires_at && new Date(sessionRes.rows[0].expires_at) < new Date()) {
+          return next(new Error('Session has expired'));
         }
 
         socket.data.user = userPayload;
@@ -69,6 +73,10 @@ export class SocketGateway {
       // Handle joining active conversation room
       socket.on('conversation:join', async (conversationId: string, ack?: (res: unknown) => void) => {
         try {
+          if (!conversationId || typeof conversationId !== 'string') {
+            if (ack) ack({ success: false, error: 'Invalid conversationId' });
+            return;
+          }
           const isMember = await this.verifyMembership(conversationId, user.userId);
           if (!isMember) {
             if (ack) ack({ success: false, error: 'Unauthorized conversation access' });
@@ -86,6 +94,10 @@ export class SocketGateway {
         'message:send',
         async (data: ClientMessagePayload, callback?: (res: unknown) => void) => {
           try {
+            if (!data?.id || !data?.conversationId || typeof data?.payload !== 'string' || !data.payload) {
+              if (callback) callback({ success: false, error: 'Invalid message payload' });
+              return;
+            }
             const isMember = await this.verifyMembership(data.conversationId, user.userId);
             if (!isMember) {
               if (callback) callback({ success: false, error: 'Unauthorized: Not a conversation member' });
@@ -103,9 +115,37 @@ export class SocketGateway {
               });
             }
 
-            // Broadcast to conversation room and partner user rooms
-            socket.to(`conv:${data.conversationId}`).emit('message:new', savedMessage);
-            this.broadcastToConversationPartners(data.conversationId, user.userId, 'message:new', savedMessage);
+            // CR-006: Check if partner has blocked sender
+            const partnerRes = await pool.query<{ user_id: string }>(
+              'SELECT user_id FROM conversation_members WHERE conversation_id = $1 AND user_id != $2;',
+              [data.conversationId, user.userId]
+            );
+
+            let isBlocked = false;
+            if (partnerRes.rows.length > 0) {
+              const partnerId = partnerRes.rows[0].user_id;
+              const blockCheck = await pool.query(
+                'SELECT 1 FROM blocked_users WHERE blocker_id = $1 AND blocked_id = $2;',
+                [partnerId, user.userId]
+              );
+              isBlocked = blockCheck.rows.length > 0;
+            }
+
+            // Broadcast to conversation room and partner user rooms only if not blocked
+            if (!isBlocked) {
+              socket.to(`conv:${data.conversationId}`).emit('message:new', savedMessage);
+              this.broadcastToConversationPartners(data.conversationId, user.userId, 'message:new', savedMessage);
+
+              // Dispatch privacy-preserving push notifications to offline partner devices
+              notificationService
+                .notifyNewMessage(
+                  data.conversationId,
+                  user.userId,
+                  savedMessage.id,
+                  savedMessage.sequence_number
+                )
+                .catch(() => {});
+            }
           } catch (err) {
             logger.error({ err, messageId: data.id }, 'Failed to process incoming message:send event');
             if (callback) callback({ success: false, error: 'Failed to deliver message' });
@@ -116,13 +156,31 @@ export class SocketGateway {
       // Handle delivery & read receipts
       socket.on(
         'message:ack',
-        async (data: { messageId: string; conversationId: string; status: 'delivered' | 'read' }) => {
+        async (
+          data: { messageId: string; conversationId: string; status: 'delivered' | 'read' },
+          ack?: (res: unknown) => void
+        ) => {
           try {
+            if (
+              !data?.messageId ||
+              !data?.conversationId ||
+              (data.status !== 'delivered' && data.status !== 'read')
+            ) {
+              if (ack) ack({ success: false, error: 'Invalid acknowledgement payload' });
+              return;
+            }
+
+            const isMember = await this.verifyMembership(data.conversationId, user.userId);
+            if (!isMember) {
+              if (ack) ack({ success: false, error: 'Unauthorized conversation access' });
+              return;
+            }
+
             await pool.query(
               `UPDATE messages
                SET delivery_status = $1
-               WHERE id = $2 AND conversation_id = $3 AND delivery_status != 'read';`,
-              [data.status, data.messageId, data.conversationId]
+               WHERE id = $2 AND conversation_id = $3 AND sender_id != $4 AND delivery_status != 'read';`,
+              [data.status, data.messageId, data.conversationId, user.userId]
             );
 
             // Notify conversation
@@ -131,8 +189,10 @@ export class SocketGateway {
               conversationId: data.conversationId,
               status: data.status,
             });
+            if (ack) ack({ success: true });
           } catch (err) {
             logger.warn({ err }, 'Failed to process message:ack');
+            if (ack) ack({ success: false, error: 'Failed to process acknowledgement' });
           }
         }
       );

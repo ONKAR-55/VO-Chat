@@ -38,6 +38,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required String phoneNumber,
     required String password,
     String? displayName,
+    String? supabaseToken,
   }) async {
     final deviceId = await localDataSource.getDeviceIdentifier();
     final deviceData = {
@@ -55,6 +56,7 @@ class AuthRepositoryImpl implements AuthRepository {
       password: password,
       displayName: displayName,
       device: deviceData,
+      supabaseToken: supabaseToken,
     );
 
     final user = AuthUser.fromJson(result['user'] as Map<String, dynamic>);

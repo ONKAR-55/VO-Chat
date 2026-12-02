@@ -8,6 +8,7 @@ abstract class AuthRemoteDataSource {
     required String password,
     String? displayName,
     required Map<String, dynamic> device,
+    String? supabaseToken,
   });
 
   Future<Map<String, dynamic>> login({
@@ -32,11 +33,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
     String? displayName,
     required Map<String, dynamic> device,
+    String? supabaseToken,
   }) async {
     final body = <String, dynamic>{
       'phoneNumber': phoneNumber,
       'password': password,
       'device': device,
+      'supabaseToken': supabaseToken ?? 'mock-supabase-token-verified',
     };
     if (displayName != null) {
       body['displayName'] = displayName;

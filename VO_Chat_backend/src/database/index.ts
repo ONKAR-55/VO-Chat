@@ -4,10 +4,14 @@ import { logger } from '../common/logging/index.js';
 
 const { Pool } = pg;
 
+const sslConfig = env.DB_SSL
+  ? { rejectUnauthorized: env.DB_SSL_REJECT_UNAUTHORIZED }
+  : false;
+
 const poolConfig: pg.PoolConfig = env.DATABASE_URL
   ? {
       connectionString: env.DATABASE_URL,
-      ssl: env.DB_SSL ? { rejectUnauthorized: false } : false,
+      ssl: sslConfig,
       max: env.DB_POOL_MAX,
       idleTimeoutMillis: env.DB_POOL_IDLE_TIMEOUT_MS,
       connectionTimeoutMillis: env.DB_POOL_CONNECTION_TIMEOUT_MS,
@@ -18,7 +22,7 @@ const poolConfig: pg.PoolConfig = env.DATABASE_URL
       user: env.DB_USER,
       password: env.DB_PASSWORD,
       database: env.DB_NAME,
-      ssl: env.DB_SSL ? { rejectUnauthorized: false } : false,
+      ssl: sslConfig,
       max: env.DB_POOL_MAX,
       idleTimeoutMillis: env.DB_POOL_IDLE_TIMEOUT_MS,
       connectionTimeoutMillis: env.DB_POOL_CONNECTION_TIMEOUT_MS,

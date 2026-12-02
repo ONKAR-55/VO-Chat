@@ -26,6 +26,7 @@ class FakeAuthRemoteDataSource implements AuthRemoteDataSource {
     required String password,
     String? displayName,
     required Map<String, dynamic> device,
+    String? supabaseToken,
   }) async {
     return {
       'user': {'id': 'user-2', 'phoneNumber': phoneNumber, 'displayName': displayName},

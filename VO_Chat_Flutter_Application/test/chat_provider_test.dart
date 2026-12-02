@@ -20,6 +20,16 @@ class FakeMessagingRepository implements MessagingRepository {
   }
 
   @override
+  Future<List<ChatMessage>> syncMessages(
+    String conversationId, {
+    required int sinceSequence,
+    required String currentUserId,
+    int limit = 100,
+  }) async {
+    return mockMessages.where((m) => m.sequenceNumber > sinceSequence).toList();
+  }
+
+  @override
   Future<ChatMessage> sendMessageRest({
     required String id,
     required String conversationId,

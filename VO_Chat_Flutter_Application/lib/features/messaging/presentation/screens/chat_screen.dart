@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../core/di/service_locator.dart';
 import '../../../../core/widgets/vo_loading_indicator.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
+import '../../../contacts/presentation/screens/contact_about_screen.dart';
 import '../../../conversations/data/conversations_repository.dart';
 import '../../../conversations/domain/models/conversation_model.dart';
 import '../../../../core/crypto/e2ee_engine.dart';
@@ -26,7 +29,7 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final _textController = TextEditingController();
   final _scrollController = ScrollController();
   late final ChatProvider _chatProvider;
@@ -37,6 +40,7 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _chatProvider = ChatProvider(
       repository: sl<MessagingRepository>(),
       socketService: sl<SocketService>(),
@@ -84,12 +88,22 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _textController.dispose();
     _scrollController.dispose();
     _chatProvider.concealMessages();
     _chatProvider.dispose();
     _scvController.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      if (!_chatProvider.isConcealed) {
+        _chatProvider.syncOfflineMessages();
+      }
+    }
   }
 
   Future<void> _handleScvUnlock() async {
@@ -120,6 +134,30 @@ class _ChatScreenState extends State<ChatScreen> {
     _scrollToBottom();
   }
 
+  void _openContactAbout() {
+    if (_conversation == null) return;
+    context.push(
+      RouteNames.contactAbout,
+      extra: ContactAboutArgs(
+        conversation: _conversation!,
+        onClearHistory: () {
+          _chatProvider.clearHistory();
+        },
+        onScvChanged: (newVal) {
+          setState(() {
+            _conversation = _conversation!.copyWith(scvEnabled: newVal);
+          });
+          _scvController.updateScvPreference(newVal);
+          if (newVal) {
+            _chatProvider.concealMessages();
+          } else {
+            _chatProvider.revealAndDecryptMessages();
+          }
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final partnerTitle = _conversation?.partner.nameOrPhone ?? 'Conversation';
@@ -128,28 +166,27 @@ class _ChatScreenState extends State<ChatScreen> {
       value: _chatProvider,
       child: VoScaffold(
         appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(partnerTitle, style: const TextStyle(fontSize: 16)),
-              if (_conversation != null)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      _conversation!.partner.phoneNumber,
-                      style: const TextStyle(fontSize: 11, color: AppColors.lightTextSecondary),
-                    ),
-                    const SizedBox(width: 6),
-                    const Icon(Icons.lock_outline, size: 12, color: AppColors.secureGreen),
-                    const SizedBox(width: 2),
-                    const Text(
-                      'E2EE',
-                      style: TextStyle(fontSize: 11, color: AppColors.secureGreen, fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-            ],
+          title: InkWell(
+            onTap: _conversation != null ? _openContactAbout : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(partnerTitle, style: const TextStyle(fontSize: 16)),
+                if (_conversation != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox(width: 6),
+                      const Icon(Icons.lock_outline, size: 12, color: AppColors.lightTextSecondary),
+                      const SizedBox(width: 2),
+                      const Text(
+                        'E2EE',
+                        style: TextStyle(fontSize: 11, color: AppColors.lightTextSecondary, fontWeight: FontWeight.bold),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
           actions: [
             if (_conversation != null && _conversation!.scvEnabled)

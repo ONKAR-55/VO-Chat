@@ -20,7 +20,95 @@ describe('Phase 4 Key Bundles & E2EE Public Key Distribution', () => {
   let aliceToken: string;
   let bobToken: string;
 
+  const originalQuery = pool.query.bind(pool);
+  const originalConnect = pool.connect.bind(pool);
+
+  // Mock state
+  const mockBundles = new Map<string, any>();
+  const mockOtpks: Array<{
+    id: string;
+    device_id: string;
+    user_id: string;
+    key_id: number;
+    public_key: string;
+    is_consumed: boolean;
+  }> = [];
+
   before(async () => {
+    // Install in-memory database mock for network independence
+    // @ts-expect-error - mock override
+    pool.query = async (text: string, params: unknown[] = []) => {
+      const q = text.toLowerCase().replace(/\s+/g, ' ');
+
+      // Sessions check for auth middleware
+      if (q.includes('from sessions where id = $1')) {
+        return { rows: [{ is_revoked: false }] } as any;
+      }
+
+      // Upsert device_key_bundles
+      if (q.includes('insert into device_key_bundles')) {
+        const [deviceId, userId, identityKey, signedPrekeyId, signedPrekey, signedPrekeySignature] = params;
+        mockBundles.set(deviceId as string, {
+          device_id: deviceId,
+          user_id: userId,
+          identity_key: identityKey,
+          signed_prekey_id: signedPrekeyId,
+          signed_prekey: signedPrekey,
+          signed_prekey_signature: signedPrekeySignature,
+        });
+        return { rows: [] } as any;
+      }
+
+      // Insert one_time_prekeys
+      if (q.includes('insert into one_time_prekeys')) {
+        const [deviceId, userId, keyId, publicKey] = params;
+        mockOtpks.push({
+          id: `otpk-${Date.now()}-${Math.random()}`,
+          device_id: deviceId as string,
+          user_id: userId as string,
+          key_id: Number(keyId),
+          public_key: publicKey as string,
+          is_consumed: false,
+        });
+        return { rows: [] } as any;
+      }
+
+      // Prekey count
+      if (q.includes('count(*)') && q.includes('from one_time_prekeys where device_id = $1 and is_consumed = false')) {
+        const deviceId = params[0] as string;
+        const unconsumed = mockOtpks.filter((k) => k.device_id === deviceId && !k.is_consumed).length;
+        return { rows: [{ count: String(unconsumed) }] } as any;
+      }
+
+      // Fetch user bundles
+      if (q.includes('from device_key_bundles') && q.includes('where dkb.user_id = $1')) {
+        const userId = params[0] as string;
+        const bundles = Array.from(mockBundles.values()).filter((b) => b.user_id === userId);
+        return { rows: bundles } as any;
+      }
+
+      // Claim & Mark OTPK consumed via atomic UPDATE
+      if (q.includes('update one_time_prekeys') && q.includes('set is_consumed = true')) {
+        const deviceId = params[0] as string;
+        const available = mockOtpks.filter((k) => k.device_id === deviceId && !k.is_consumed);
+        available.sort((a, b) => a.key_id - b.key_id);
+        const claimed = available[0];
+        if (claimed) {
+          claimed.is_consumed = true;
+          return { rows: [{ key_id: claimed.key_id, public_key: claimed.public_key }] } as any;
+        }
+        return { rows: [] } as any;
+      }
+
+      return { rows: [] } as any;
+    };
+
+    // @ts-expect-error - mock connect
+    pool.connect = async () => ({
+      query: pool.query,
+      release: () => {},
+    });
+
     const app = createApp();
     server = http.createServer(app);
     await new Promise<void>((resolve) => {
@@ -44,39 +132,11 @@ describe('Phase 4 Key Bundles & E2EE Public Key Distribution', () => {
       deviceId: deviceBobId,
       sessionId: sessionBobId,
     });
-
-    // Seed test users & devices
-    await pool.query(
-      `INSERT INTO users (id, phone_number, display_name)
-       VALUES ($1, '+1000000001', 'Alice E2EE'), ($2, '+1000000002', 'Bob E2EE')
-       ON CONFLICT (id) DO NOTHING;`,
-      [userAliceId, userBobId]
-    );
-
-    await pool.query(
-      `INSERT INTO devices (id, user_id, device_name, platform, is_active)
-       VALUES ($1, $2, 'Alice Phone', 'android', TRUE), ($3, $4, 'Bob Phone', 'ios', TRUE)
-       ON CONFLICT (id) DO NOTHING;`,
-      [deviceAliceId, userAliceId, deviceBobId, userBobId]
-    );
-
-    await pool.query(
-      `INSERT INTO sessions (id, user_id, device_id, refresh_token_hash, expires_at, is_revoked)
-       VALUES ($1, $2, $3, 'hash_alice_123', NOW() + INTERVAL '1 day', FALSE),
-              ($4, $5, $6, 'hash_bob_123', NOW() + INTERVAL '1 day', FALSE)
-       ON CONFLICT (id) DO NOTHING;`,
-      [sessionAliceId, userAliceId, deviceAliceId, sessionBobId, userBobId, deviceBobId]
-    );
   });
 
   after(async () => {
-    // Cleanup test data
-    await pool.query('DELETE FROM one_time_prekeys WHERE user_id IN ($1, $2);', [userAliceId, userBobId]);
-    await pool.query('DELETE FROM device_key_bundles WHERE user_id IN ($1, $2);', [userAliceId, userBobId]);
-    await pool.query('DELETE FROM sessions WHERE id IN ($1, $2);', [sessionAliceId, sessionBobId]);
-    await pool.query('DELETE FROM devices WHERE id IN ($1, $2);', [deviceAliceId, deviceBobId]);
-    await pool.query('DELETE FROM users WHERE id IN ($1, $2);', [userAliceId, userBobId]);
-
+    pool.query = originalQuery;
+    pool.connect = originalConnect;
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await closeDatabasePool();
   });

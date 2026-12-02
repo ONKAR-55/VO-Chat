@@ -41,7 +41,7 @@ class ConversationsRepositoryImpl implements ConversationsRepository {
 
   @override
   Future<bool> toggleScv(String conversationId, bool enabled) async {
-    final response = await apiClient.post(
+    final response = await apiClient.patch(
       '${ApiEndpoints.conversations}/$conversationId/scv',
       body: {'enabled': enabled},
     );
@@ -52,7 +52,7 @@ class ConversationsRepositoryImpl implements ConversationsRepository {
   Future<List<ConversationPartner>> searchUsers(String query) async {
     final response = await apiClient.get(
       '${ApiEndpoints.users}/search',
-      queryParams: {'query': query},
+      queryParams: {'phone': query, 'query': query},
     );
     final list = response['data'] as List<dynamic>;
     return list.map((item) => ConversationPartner.fromJson(item as Map<String, dynamic>)).toList();

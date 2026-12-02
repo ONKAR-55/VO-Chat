@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/widgets/phone_input_field.dart';
 import '../../../../core/widgets/vo_button.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
 import '../../../../core/widgets/vo_text_field.dart';
 import '../providers/auth_provider.dart';
+import 'otp_verification_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -20,6 +22,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   final _displayNameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final _phoneKey = GlobalKey<PhoneInputFieldState>();
+
+  bool _isSendingOtp = false;
+  String? _localError;
 
   @override
   void dispose() {
@@ -32,17 +38,40 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Future<void> _submitRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.register(
-      phoneNumber: _phoneController.text.trim(),
-      password: _passwordController.text,
-      displayName: _displayNameController.text.trim().isNotEmpty
-          ? _displayNameController.text.trim()
-          : null,
-    );
+    final fullPhone = _phoneKey.currentState?.getFullE164Phone() ?? _phoneController.text.trim();
+    if (fullPhone.isEmpty) return;
 
-    if (mounted && success) {
-      context.go(RouteNames.conversations);
+    setState(() {
+      _isSendingOtp = true;
+      _localError = null;
+    });
+
+    try {
+      final authProvider = context.read<AuthProvider>();
+      await authProvider.sendOtp(fullPhone);
+
+      if (mounted) {
+        setState(() {
+          _isSendingOtp = false;
+        });
+        context.push(
+          RouteNames.otp,
+          extra: OtpVerificationScreenArgs(
+            phoneNumber: fullPhone,
+            password: _passwordController.text,
+            displayName: _displayNameController.text.trim().isNotEmpty
+                ? _displayNameController.text.trim()
+                : null,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isSendingOtp = false;
+          _localError = 'Failed to send verification SMS: $e';
+        });
+      }
     }
   }
 
@@ -50,7 +79,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final authProvider = context.watch<AuthProvider>();
-    final isLoading = authProvider.status == AuthStatus.authenticating;
+    final isLoading = authProvider.status == AuthStatus.authenticating || _isSendingOtp;
+    final displayError = _localError ?? authProvider.errorMessage;
 
     return VoScaffold(
       appBar: AppBar(
@@ -76,7 +106,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
               ),
               const SizedBox(height: 28),
-              if (authProvider.errorMessage != null) ...[
+              if (displayError != null) ...[
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
@@ -90,7 +120,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          authProvider.errorMessage!,
+                          displayError,
                           style: const TextStyle(color: AppColors.alertRed, fontSize: 13),
                         ),
                       ),
@@ -99,28 +129,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 const SizedBox(height: 20),
               ],
-              VoTextField(
-                label: 'Phone Number',
-                hint: '+1234567890',
+              PhoneInputField(
+                key: _phoneKey,
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter your phone number';
-                  }
-                  if (val.trim().length < 8) {
-                    return 'Phone number too short';
-                  }
-                  return null;
-                },
               ),
               const SizedBox(height: 16),
               VoTextField(
-                label: 'Display Name (Optional)',
-                hint: 'e.g. Alice',
+                label: 'User Name',
+                hint: 'e.g. Onkar',
                 controller: _displayNameController,
                 prefixIcon: const Icon(Icons.person_outline, size: 20),
+                validator: (val) {
+                  if (val == null || val.trim().isEmpty) {
+                    return 'Please enter your user name';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
               VoTextField(
@@ -141,7 +165,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
               const SizedBox(height: 32),
               VoButton(
-                label: 'Create Account',
+                label: 'Verify Phone & Register',
                 isLoading: isLoading,
                 onPressed: _submitRegister,
               ),

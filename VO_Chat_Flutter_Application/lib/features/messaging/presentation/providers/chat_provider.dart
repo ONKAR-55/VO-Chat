@@ -113,6 +113,11 @@ class ChatProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearHistory() {
+    _messages = [];
+    notifyListeners();
+  }
+
   Future<void> loadMessages() async {
     if (_conversationId == null || _currentUserId == null) return;
     _isLoading = true;
@@ -137,13 +142,61 @@ class ChatProvider extends ChangeNotifier {
           }
         }));
       } else {
-        _messages = rawMessages;
+        _messages = List.from(rawMessages);
       }
     } catch (_) {
     } finally {
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  /// Synchronizes offline messages received while app was in background or disconnected.
+  /// Strictly respects SCV: if the conversation is concealed, incoming messages
+  /// are not decrypted or held in plaintext memory.
+  Future<void> syncOfflineMessages() async {
+    if (_conversationId == null || _currentUserId == null) return;
+
+    final lastSequence = _messages.isNotEmpty
+        ? _messages.map((m) => m.sequenceNumber).reduce((a, b) => a > b ? a : b)
+        : 0;
+
+    try {
+      final newMessages = await repository.syncMessages(
+        _conversationId!,
+        sinceSequence: lastSequence,
+        currentUserId: _currentUserId!,
+      );
+
+      if (newMessages.isEmpty) return;
+
+      // If concealed, do NOT decrypt or load plaintext into memory (SCV Fail-Closed guarantee)
+      if (_isConcealed) {
+        return;
+      }
+
+      for (var msg in newMessages) {
+        final exists = _messages.any((m) => m.id == msg.id);
+        if (!exists) {
+          if (e2eeEngine != null && !msg.isMe) {
+            try {
+              final decrypted = await e2eeEngine!.decryptPayload(
+                conversationId: _conversationId!,
+                envelopeRaw: msg.payload,
+              );
+              msg = msg.copyWith(payload: decrypted);
+            } catch (_) {}
+          }
+          _messages.add(msg);
+
+          if (!msg.isMe) {
+            socketService.acknowledgeStatus(msg.id, _conversationId!, 'read');
+          }
+        }
+      }
+      _messages.sort((a, b) => a.sequenceNumber.compareTo(b.sequenceNumber));
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> sendMessage(String text) async {

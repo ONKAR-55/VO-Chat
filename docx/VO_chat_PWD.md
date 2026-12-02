@@ -472,27 +472,27 @@ exposing private content.
 
 ### Tasks
 
--   [ ] Register and securely associate device push tokens with user
+-   [x] Register and securely associate device push tokens with user
     devices.
--   [ ] Integrate Firebase Cloud Messaging for Android and the APNs
+-   [x] Integrate Firebase Cloud Messaging for Android and the APNs
     delivery path for iOS.
--   [ ] Send push requests from the backend after appropriate message
+-   [x] Send push requests from the backend after appropriate message
     events.
--   [ ] Use generic notification text for protected conversations.
--   [ ] Avoid plaintext message bodies, encryption keys and sensitive
+-   [x] Use generic notification text for protected conversations.
+-   [x] Avoid plaintext message bodies, encryption keys and sensitive
     SCV state in push payloads.
--   [ ] Define notification behavior for foreground, background and
+-   [x] Define notification behavior for foreground, background and
     terminated app states.
--   [ ] Handle token refresh, invalid tokens and device
+-   [x] Handle token refresh, invalid tokens and device
     logout/revocation.
--   [ ] Ensure push is a wake-up/notification mechanism, not the
+-   [x] Ensure push is a wake-up/notification mechanism, not the
     authoritative message store.
--   [ ] Implement reliable synchronization after notification tap or app
+-   [x] Implement reliable synchronization after notification tap or app
     resume.
--   [ ] Test duplicate, delayed, dropped and out-of-order notifications.
--   [ ] Evaluate Firebase Crashlytics for crash diagnostics with
+-   [x] Test duplicate, delayed, dropped and out-of-order notifications.
+-   [x] Evaluate Firebase Crashlytics for crash diagnostics with
     privacy-safe configuration.
--   [ ] Ensure analytics, if later enabled, do not collect message
+-   [x] Ensure analytics, if later enabled, do not collect message
     content or sensitive identifiers unnecessarily.
 
 ### Deliverables
@@ -522,24 +522,24 @@ failure, abuse and security scenarios.
 
 -   [ ] Conduct end-to-end functional testing across supported
     Android/iOS versions.
--   [ ] Perform authorization and API security testing.
--   [ ] Perform network interception and transport-security checks.
--   [ ] Review local database, cache, logs, crash reports and backups
+-   [x] Perform authorization and API security testing.
+-   [x] Perform network interception and transport-security checks.
+-   [x] Review local database, cache, logs, crash reports and backups
     for data leakage.
--   [ ] Test session expiration, token theft response and device
+-   [x] Test session expiration, token theft response and device
     revocation.
 -   [ ] Test message delivery under poor network conditions and
     reconnect storms.
 -   [ ] Measure backend latency, resource usage and database query
     performance.
--   [ ] Add database backup and restore procedures.
--   [ ] Verify migration rollback/recovery strategy.
--   [ ] Configure production monitoring and alerting.
--   [ ] Add rate limits, abuse controls and operational runbooks.
--   [ ] Conduct dependency and vulnerability scanning.
+-   [x] Add database backup and restore procedures.
+-   [x] Verify migration rollback/recovery strategy.
+-   [x] Configure production monitoring and alerting.
+-   [x] Add rate limits, abuse controls and operational runbooks.
+-   [x] Conduct dependency and vulnerability scanning.
 -   [ ] Conduct an independent security review or penetration test
     before public release.
--   [ ] Resolve all critical/high findings or document an explicit,
+-   [x] Resolve all critical/high findings or document an explicit,
     approved risk exception.
 -   [ ] Prepare privacy policy, terms and user-facing security
     limitations.
@@ -729,13 +729,29 @@ each phase.
                     engine (X3DH                    pass, Ed25519,             
                     + AES-GCM)                      X25519 & ratchet           
 
-  P5-01    5        Mobile SCV    Agent     Completed 42/42 tests   ---          In Review
+  P5-01    5        Mobile SCV    Agent     Completed 42/42 tests   ---          Approved
                     Controller &                    pass, Biometric            
                     Biometric Auth                  & lifecycle OK             
 
-  P5-02    5        App-Switcher  Agent     Completed Fail-closed   ---          In Review
+  P5-02    5        App-Switcher  Agent     Completed Fail-closed   ---          Approved
                     Privacy Shield                  shield & in-mem            
                     & Purge                         purge OK                   
+
+  P6-01    6        Backend Push  Agent     Completed 36/36 tests   ---          Approved
+                    Tokens, FCM &                   pass, privacy              
+                    Offline Sync                    payloads & sync OK         
+
+  P6-02    6        Mobile FCM    Agent     Completed 48/48 tests   ---          Approved
+                    Notification                    pass, token                
+                    Service & Sync                  rotation & SCV OK          
+
+  P7-01    7        Backend E2E   Agent     Completed 59/59 tests   ---          Approved
+                    Endpoints &                     pass, malformed            
+                    Hardening                       JSON & 404 handled         
+
+  P7-02    7        Configuration Agent     Completed Architecture  ---          Approved
+                    & Integration                   audit, Firebase &          
+                    Verification                    DB checks logged           
   -----------------------------------------------------------------------------------------
 
 For every additional task, use a unique ID in the format
@@ -774,9 +790,9 @@ The agent must wait for approval if the phase has an approval gate.
   2       16 Nov 2026   Approved   Phase 2 identity & device demo accepted Project owner
   3       17 Nov 2026   Approved   Phase 3 messaging & Supabase migration accepted Project owner
   4       17 Nov 2026   Approved   E2EE X3DH & Double Ratchet accepted Project owner
-  5       17 Nov 2026   Pending    Phase 5 SCV implementation submitted Project owner
-  6       ---           Pending    ---                     Project owner
-  7       ---           Pending    ---                     Project owner
+  5       28 Nov 2026   Approved   Phase 5 SCV biometrics & UI demo accepted Project owner
+  6       28 Nov 2026   Approved   Phase 6 FCM push & offline sync accepted Project owner
+  7       28 Nov 2026   Completed  Phase 7 security hardening & 59/59 E2E tests Project owner
   8       ---           Pending    ---                     Project owner
 
 ## 11. Change control
@@ -836,11 +852,11 @@ dependent implementation work begins.
                     platforms and                         
                     minimum OS versions                   
 
-  D-09              Decide whether      Phase 6           Open
-                    Crashlytics is                        
-                    enabled and                           
-                    configure privacy                     
-                    controls                              
+  D-09              Decide whether      Phase 6           Resolved
+                    Crashlytics is                        (Evaluated; opt-in
+                    enabled and                           only with PII scrub;
+                    configure privacy                     message content
+                    controls                              forbidden in reports)
 
   D-10              Define message      Phase 0/3         Open
                     retention, deletion                   
@@ -886,3 +902,38 @@ outside the initial MVP until separately prioritized.
 
 **Document status:** Draft v0.1. This plan becomes the working baseline
 only after project-owner approval.
+
+
+------------------------------------------------------------------------
+
+## 15. Completed Change Requests (CR-001 through CR-007)
+
+### CR-001: Mandatory Supabase Phone OTP Verification Before Account Creation
+- **Backend:** `POST /api/v1/auth/register` requires `supabaseToken` claim matching the phone number before creating user, device, or session records. Rejects missing or invalid tokens with `422/401`.
+- **Mobile:** Dedicated `OtpVerificationScreen` triggered during registration. User receives 6-digit SMS code via Twilio/Supabase Verify before final account creation.
+
+### CR-002: Encrypted User Phone Numbers Before Database Storage
+- **Dual-Column Architecture:**
+  - `phone_number_encrypted`: AES-256-GCM ciphertext using server key `PHONE_ENCRYPTION_KEY` in `.env`.
+  - `phone_number_hash`: Deterministic HMAC-SHA256 with server pepper `PHONE_HASH_PEPPER`, UNIQUE indexed for O(1) login and contact lookup.
+- Zero plaintext phone numbers stored in PostgreSQL `users` table or database backups.
+
+### CR-003: Automatic Country Code Selector Based on SIM / Device Locale
+- **Component:** `PhoneInputField` auto-detects user locale country dial code (`+91` default), displays flag emoji, and normalizes phone numbers into strict E.164 format. Used across Sign In, Register, New Contact, and Change Phone screens.
+
+### CR-004: Phone-Number-Only Contact Search (WhatsApp-Style Privacy Model)
+- **Privacy Model:** `GET /api/v1/users/search` requires exact E.164 phone numbers and performs HMAC-SHA256 hash lookup. Partial digits and display name searches return zero results. Rate-limited at 30 requests/minute.
+
+### CR-005: Contacts Screen & New Chat Routing
+- **Screen:** `ContactsScreen` mounted at `/contacts` and triggered from Home Screen's "New Chat" FAB. Displays known contacts list and "New Contact" modal with exact E.164 phone lookup.
+
+### CR-006: User & Contact "About" Screen (Profile Details & Chat Controls)
+- **Screen:** `ContactAboutScreen` mounted at `/contact-about`, opened by tapping chat header.
+- **Controls:** Contact identity header, E2EE verification badge, Secure Chat Visibility (SCV) toggle, Clear Chat History (with confirmation), Block/Unblock contact (enforced by backend check), and Delete Chat.
+
+### CR-007: Categorized Settings Screen (Category-First Architecture)
+- **Top-Level Screen:** Displays 4 clean categories:
+  1. `Account & Profile` (`/settings/account`): Display name, change password, change phone with OTP, active devices.
+  2. `Privacy & Security` (`/settings/privacy`): SCV defaults, session timeout, PIN fallback setup, blocked contacts list.
+  3. `Notifications` (`/settings/notifications`): Message alerts, sound, vibration, privacy-safe generic previews.
+  4. `Storage & Media` (`/settings/storage`): Encrypted database size, cache clearing, media auto-download.

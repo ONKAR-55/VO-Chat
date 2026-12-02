@@ -23,7 +23,12 @@ class MockAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AuthUser> register({required String phoneNumber, required String password, String? displayName}) async {
+  Future<AuthUser> register({
+    required String phoneNumber,
+    required String password,
+    String? displayName,
+    String? supabaseToken,
+  }) async {
     if (shouldFail) throw Exception('Phone number already exists');
     authenticated = true;
     user = AuthUser(id: 'user-mock-2', phoneNumber: phoneNumber, displayName: displayName);

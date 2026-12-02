@@ -15,16 +15,37 @@ describe('Environment Configuration Validation', () => {
     assert.equal(config.DB_SSL, false);
   });
 
-  test('should parse custom port and boolean ssl', () => {
+  test('should parse custom port and boolean ssl in production with strong secrets', () => {
     const config = validateEnv({
       NODE_ENV: 'production',
       PORT: '8080',
       DB_SSL: 'true',
+      JWT_SECRET: 'prod-super-strong-jwt-secret-key-64-chars-minimum-entropy!',
+      PHONE_ENCRYPTION_KEY: 'prod-super-strong-phone-aes-encryption-key-64-chars-entropy!',
+      PHONE_HASH_PEPPER: 'prod-super-strong-phone-hmac-pepper-secret-64-chars-entropy!',
     });
 
     assert.equal(config.NODE_ENV, 'production');
     assert.equal(config.PORT, 8080);
     assert.equal(config.DB_SSL, true);
+  });
+
+  test('should reject default dev secrets and mock OTP flags in production', () => {
+    assert.throws(() => {
+      validateEnv({
+        NODE_ENV: 'production',
+      });
+    }, /Environment configuration error/);
+
+    assert.throws(() => {
+      validateEnv({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'prod-super-strong-jwt-secret-key-64-chars-minimum-entropy!',
+        PHONE_ENCRYPTION_KEY: 'prod-super-strong-phone-aes-encryption-key-64-chars-entropy!',
+        PHONE_HASH_PEPPER: 'prod-super-strong-phone-hmac-pepper-secret-64-chars-entropy!',
+        ALLOW_DEV_MOCK_OTP: 'true',
+      });
+    }, /Environment configuration error/);
   });
 
   test('should reject invalid NODE_ENV', () => {

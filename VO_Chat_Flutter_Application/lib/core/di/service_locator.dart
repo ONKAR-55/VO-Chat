@@ -9,6 +9,7 @@ import '../../features/authentication/data/auth_repository_impl.dart';
 import '../../features/authentication/domain/repositories/auth_repository.dart';
 import '../../features/authentication/presentation/providers/auth_provider.dart';
 import '../../features/devices/data/devices_repository.dart';
+import '../../features/identity/data/users_repository.dart';
 import '../../features/conversations/data/conversations_repository.dart';
 import '../../features/conversations/presentation/providers/conversations_provider.dart';
 import '../../features/messaging/data/key_bundles_remote_data_source.dart';
@@ -17,6 +18,8 @@ import '../../features/messaging/data/socket_service.dart';
 import '../crypto/e2ee_engine.dart';
 import '../crypto/e2ee_key_store.dart';
 import '../security/biometric_auth_service.dart';
+import '../services/notification_service.dart';
+import '../services/supabase_auth_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -38,9 +41,16 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
     sl.registerLazySingleton<ApiClient>(() => ApiClient(config: sl<AppConfig>()));
   }
 
+  // Supabase Phone OTP Authentication (CR-001)
+  if (!sl.isRegistered<SupabaseAuthService>()) {
+    final supabaseAuth = SupabaseAuthService(config: sl<AppConfig>());
+    await supabaseAuth.init();
+    sl.registerSingleton<SupabaseAuthService>(supabaseAuth);
+  }
+
   // Authentication & Devices Layer
   if (!sl.isRegistered<AuthLocalDataSource>()) {
-    sl.registerLazySingleton<AuthLocalDataSource>(() => InMemoryAuthLocalDataSource());
+    sl.registerLazySingleton<AuthLocalDataSource>(() => SecureAuthLocalDataSource());
   }
 
   if (!sl.isRegistered<AuthRemoteDataSource>()) {
@@ -63,6 +73,12 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<DevicesRepository>()) {
     sl.registerLazySingleton<DevicesRepository>(
       () => DevicesRepositoryImpl(sl<ApiClient>()),
+    );
+  }
+
+  if (!sl.isRegistered<UsersRepository>()) {
+    sl.registerLazySingleton<UsersRepository>(
+      () => UsersRepositoryImpl(sl<ApiClient>()),
     );
   }
 
@@ -119,6 +135,13 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<BiometricAuthService>()) {
     sl.registerLazySingleton<BiometricAuthService>(
       () => LocalBiometricAuthService(),
+    );
+  }
+
+  // Phase 6: Push Notifications & Offline Synchronization
+  if (!sl.isRegistered<NotificationService>()) {
+    sl.registerLazySingleton<NotificationService>(
+      () => NotificationService(),
     );
   }
 

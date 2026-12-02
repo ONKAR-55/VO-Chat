@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
+import '../../../../core/widgets/phone_input_field.dart';
 import '../../../../core/widgets/vo_button.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
 import '../../../../core/widgets/vo_text_field.dart';
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phoneController = TextEditingController();
   final _passwordController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final _phoneKey = GlobalKey<PhoneInputFieldState>();
 
   @override
   void dispose() {
@@ -30,9 +32,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _submitLogin() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final fullPhone = _phoneKey.currentState?.getFullE164Phone() ?? _phoneController.text.trim();
+    if (fullPhone.isEmpty) return;
+
     final authProvider = context.read<AuthProvider>();
     final success = await authProvider.login(
-      phoneNumber: _phoneController.text.trim(),
+      phoneNumber: fullPhone,
       password: _passwordController.text,
     );
 
@@ -65,7 +70,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Enter your registered phone number and password to access your secure chats.',
+                'Enter your credentials to access your chats.',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: AppColors.lightTextSecondary,
                 ),
@@ -94,21 +99,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 20),
               ],
-              VoTextField(
-                label: 'Phone Number',
-                hint: '+1234567890',
+              PhoneInputField(
+                key: _phoneKey,
                 controller: _phoneController,
-                keyboardType: TextInputType.phone,
-                prefixIcon: const Icon(Icons.phone_outlined, size: 20),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) {
-                    return 'Please enter your phone number';
-                  }
-                  if (val.trim().length < 8) {
-                    return 'Phone number too short';
-                  }
-                  return null;
-                },
               ),
               const SizedBox(height: 16),
               VoTextField(

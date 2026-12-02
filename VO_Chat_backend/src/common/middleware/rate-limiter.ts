@@ -52,3 +52,13 @@ export const authRateLimiter = createRateLimiter({
   windowMs: 60 * 1000, // 1 minute
   maxAttempts: 10,     // 10 requests per minute
 });
+
+export const searchRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000, // 1 minute
+  maxAttempts: 30,     // 30 search queries per minute to prevent enumeration scraping (CR-004)
+});
+
+export const apiRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000, // 1 minute
+  maxAttempts: 120,    // General API abuse protection per IP
+});

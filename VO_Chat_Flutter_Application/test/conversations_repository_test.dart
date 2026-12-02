@@ -98,7 +98,7 @@ void main() {
 
     test('toggleScv updates SCV state for conversation', () async {
       final mockClient = MockClient((request) async {
-        expect(request.method, 'POST');
+        expect(request.method, 'PATCH');
         expect(request.url.path, '/api/v1/conversations/conv-1/scv');
         final body = jsonDecode(request.body);
         expect(body['enabled'], true);

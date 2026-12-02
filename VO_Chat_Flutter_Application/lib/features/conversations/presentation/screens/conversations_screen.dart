@@ -3,10 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 import '../../../../app/router/route_names.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/widgets/vo_loading_indicator.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
-import '../../data/conversations_repository.dart';
 import '../providers/conversations_provider.dart';
 
 class ConversationsScreen extends StatefulWidget {
@@ -23,128 +21,6 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ConversationsProvider>().loadConversations();
     });
-  }
-
-  void _showNewChatDialog() {
-    final searchController = TextEditingController();
-    final repo = sl<ConversationsRepository>();
-    bool isSearching = false;
-    List<dynamic> searchResults = [];
-    String? searchError;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      builder: (modalContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setModalState) {
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-                left: 16,
-                right: 16,
-                top: 20,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Start New Chat',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(modalContext),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: searchController,
-                    decoration: InputDecoration(
-                      hintText: 'Search by phone number or username',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.arrow_forward),
-                        onPressed: () async {
-                          final q = searchController.text.trim();
-                          if (q.isEmpty) return;
-
-                          setModalState(() {
-                            isSearching = true;
-                            searchError = null;
-                          });
-
-                          try {
-                            final results = await repo.searchUsers(q);
-                            setModalState(() {
-                              searchResults = results;
-                              isSearching = false;
-                            });
-                          } catch (e) {
-                            setModalState(() {
-                              searchError = 'User search failed: $e';
-                              isSearching = false;
-                            });
-                          }
-                        },
-                      ),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (isSearching)
-                    const Padding(
-                      padding: EdgeInsets.all(16.0),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
-                  if (searchError != null)
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Text(searchError!, style: const TextStyle(color: AppColors.alertRed)),
-                    ),
-                  if (!isSearching && searchResults.isNotEmpty)
-                    ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: searchResults.length,
-                      itemBuilder: (ctx, idx) {
-                        final user = searchResults[idx];
-                        return ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: AppColors.primary,
-                            child: Text(
-                              (user.nameOrPhone as String)[0].toUpperCase(),
-                              style: const TextStyle(color: Colors.white),
-                            ),
-                          ),
-                          title: Text(user.nameOrPhone),
-                          subtitle: Text(user.phoneNumber),
-                          onTap: () async {
-                            Navigator.pop(modalContext);
-                            final provider = context.read<ConversationsProvider>();
-                            final conv = await provider.startConversation(user.id);
-                            if (conv != null && mounted) {
-                              context.push('/chat/${conv.id}');
-                            }
-                          },
-                        );
-                      },
-                    ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
   }
 
   @override
@@ -275,7 +151,7 @@ class _ConversationsScreenState extends State<ConversationsScreen> {
       body: content,
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.primary,
-        onPressed: _showNewChatDialog,
+        onPressed: () => context.push(RouteNames.contacts),
         child: const Icon(Icons.message_outlined, color: Colors.white),
       ),
     );

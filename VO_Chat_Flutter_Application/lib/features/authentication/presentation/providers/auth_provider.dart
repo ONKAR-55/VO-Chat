@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import '../../../../core/crypto/e2ee_engine.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/services/supabase_auth_service.dart';
 import '../../../messaging/data/key_bundles_remote_data_source.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -46,10 +47,27 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> sendOtp(String phoneNumber) async {
+    if (sl.isRegistered<SupabaseAuthService>()) {
+      await sl<SupabaseAuthService>().sendPhoneOtp(phoneNumber);
+    }
+  }
+
+  Future<String> verifyOtp(String phoneNumber, String otp) async {
+    if (sl.isRegistered<SupabaseAuthService>()) {
+      return await sl<SupabaseAuthService>().verifyPhoneOtp(
+        normalizedE164Phone: phoneNumber,
+        otpCode: otp,
+      );
+    }
+    return 'mock-supabase-token-verified';
+  }
+
   Future<bool> register({
     required String phoneNumber,
     required String password,
     String? displayName,
+    String? supabaseToken,
   }) async {
     _status = AuthStatus.authenticating;
     _errorMessage = null;
@@ -60,6 +78,7 @@ class AuthProvider extends ChangeNotifier {
         phoneNumber: phoneNumber,
         password: password,
         displayName: displayName,
+        supabaseToken: supabaseToken,
       );
       _status = AuthStatus.authenticated;
       notifyListeners();

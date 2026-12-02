@@ -7,11 +7,15 @@ import {
   notFoundHandler,
   errorHandler,
 } from '../common/middleware/index.js';
+import { apiRateLimiter } from '../common/middleware/rate-limiter.js';
 import { apiV1Router } from './routes.js';
 import { healthRouter } from '../modules/health/index.js';
 
 export function createApp(): Express {
   const app: Express = express();
+
+  // Respect reverse proxy headers (X-Forwarded-For) for accurate rate limiting & IP logging
+  app.set('trust proxy', 1);
 
   // Security headers & CORS
   app.use(configureSecurityHeaders);
@@ -27,8 +31,8 @@ export function createApp(): Express {
   // Root health endpoints for load balancer liveness probes
   app.use('/', healthRouter);
 
-  // Versioned API routes
-  app.use(env.API_PREFIX, apiV1Router);
+  // Versioned API routes with baseline abuse rate limiting
+  app.use(env.API_PREFIX, apiRateLimiter, apiV1Router);
 
   // Catch-all 404 handler
   app.use(notFoundHandler);
