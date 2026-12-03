@@ -17,7 +17,7 @@ export async function listUserDevices(req: Request, res: Response, next: NextFun
     }>(
       `SELECT id, device_identifier, device_name, platform, is_active, last_seen_at, created_at
        FROM devices
-       WHERE user_id = $1
+       WHERE user_id = $1 AND is_active = TRUE
        ORDER BY last_seen_at DESC;`,
       [req.user.userId]
     );

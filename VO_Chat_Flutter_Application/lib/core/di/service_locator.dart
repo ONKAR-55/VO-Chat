@@ -20,6 +20,7 @@ import '../crypto/e2ee_key_store.dart';
 import '../security/biometric_auth_service.dart';
 import '../services/notification_service.dart';
 import '../services/supabase_auth_service.dart';
+import '../../features/scv/data/scv_settings_service.dart';
 
 final GetIt sl = GetIt.instance;
 
@@ -135,6 +136,12 @@ Future<void> setupServiceLocator({AppConfig? config}) async {
   if (!sl.isRegistered<BiometricAuthService>()) {
     sl.registerLazySingleton<BiometricAuthService>(
       () => LocalBiometricAuthService(),
+    );
+  }
+
+  if (!sl.isRegistered<ScvSettingsService>()) {
+    sl.registerLazySingleton<ScvSettingsService>(
+      () => ScvSettingsService(),
     );
   }
 

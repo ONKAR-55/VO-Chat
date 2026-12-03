@@ -8,6 +8,7 @@ import 'package:vo_chat/core/network/api_client.dart';
 import 'package:vo_chat/core/services/supabase_auth_service.dart';
 import 'package:vo_chat/core/widgets/phone_input_field.dart';
 import 'package:vo_chat/features/authentication/data/auth_local_data_source.dart';
+import 'package:vo_chat/features/authentication/data/auth_remote_data_source.dart';
 import 'package:vo_chat/features/authentication/domain/models/auth_user.dart';
 import 'package:vo_chat/features/identity/data/users_repository.dart';
 
@@ -240,6 +241,46 @@ void main() {
       await local.clearAuthData();
       expect(await local.getTokens(), isNull);
       expect(await local.getUser(), isNull);
+    });
+
+    test('AuthRemoteDataSourceImpl calls checkPhoneExists and server-side otp/verify', () async {
+      const apiTestConfig = AppConfig(
+        environment: Environment.dev,
+        appName: 'VO Chat Test',
+        apiBaseUrl: 'https://api.test.com/api/v1',
+        socketBaseUrl: 'https://api.test.com',
+      );
+      final mockClient = MockClient((request) async {
+        if (request.url.path == '/api/v1/auth/check-phone') {
+          final body = jsonDecode(request.body);
+          expect(body['phoneNumber'], '+919876543210');
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'exists': true}}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        if (request.url.path == '/api/v1/auth/otp/verify') {
+          final body = jsonDecode(request.body);
+          expect(body['phoneNumber'], '+919876543210');
+          expect(body['otpCode'], '654321');
+          return http.Response(
+            jsonEncode({'success': true, 'data': {'verifiedToken': 'server-proof-jwt'}}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+
+      final apiClient = ApiClient(config: apiTestConfig, client: mockClient);
+      final remote = AuthRemoteDataSourceImpl(apiClient);
+
+      expect(await remote.checkPhoneExists('+919876543210'), isTrue);
+      expect(
+        await remote.verifyOtp(phoneNumber: '+919876543210', otpCode: '654321'),
+        'server-proof-jwt',
+      );
     });
   });
 }

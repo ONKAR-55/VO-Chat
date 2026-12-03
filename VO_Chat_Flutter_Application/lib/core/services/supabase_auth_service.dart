@@ -20,12 +20,6 @@ class SupabaseAuthService {
     }
 
     try {
-      // Check if already initialized by Flutter
-      if (Supabase.instance.isInitialized) {
-        _isInitialized = true;
-        return;
-      }
-
       await Supabase.initialize(
         url: url,
         publishableKey: key,

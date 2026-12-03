@@ -34,6 +34,27 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<bool> checkPhoneExists(String phoneNumber) async {
+    return remoteDataSource.checkPhoneExists(phoneNumber);
+  }
+
+  @override
+  Future<void> sendOtp(String phoneNumber) async {
+    await remoteDataSource.sendOtp(phoneNumber);
+  }
+
+  @override
+  Future<String> verifyOtp({
+    required String phoneNumber,
+    required String otpCode,
+  }) async {
+    return remoteDataSource.verifyOtp(
+      phoneNumber: phoneNumber,
+      otpCode: otpCode,
+    );
+  }
+
+  @override
   Future<AuthUser> register({
     required String phoneNumber,
     required String password,

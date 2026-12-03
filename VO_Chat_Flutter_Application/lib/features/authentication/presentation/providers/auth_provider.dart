@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import '../../../../core/crypto/e2ee_engine.dart';
 import '../../../../core/di/service_locator.dart';
+import '../../../../core/errors/exceptions.dart';
 import '../../../../core/services/supabase_auth_service.dart';
 import '../../../messaging/data/key_bundles_remote_data_source.dart';
+import '../../../messaging/data/socket_service.dart';
 import '../../domain/models/auth_user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
@@ -47,20 +49,38 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<bool> checkPhoneRegistered(String phoneNumber) async {
+    return _repository.checkPhoneExists(phoneNumber);
+  }
+
   Future<void> sendOtp(String phoneNumber) async {
-    if (sl.isRegistered<SupabaseAuthService>()) {
-      await sl<SupabaseAuthService>().sendPhoneOtp(phoneNumber);
+    try {
+      await _repository.sendOtp(phoneNumber);
+    } on ServerException catch (e) {
+      // Only fall back to client-side Supabase SDK if backend explicitly lacks Supabase config
+      if (e.message.contains('not configured on the server') && sl.isRegistered<SupabaseAuthService>()) {
+        await sl<SupabaseAuthService>().sendPhoneOtp(phoneNumber);
+        return;
+      }
+      rethrow;
     }
   }
 
   Future<String> verifyOtp(String phoneNumber, String otp) async {
-    if (sl.isRegistered<SupabaseAuthService>()) {
-      return await sl<SupabaseAuthService>().verifyPhoneOtp(
-        normalizedE164Phone: phoneNumber,
+    try {
+      return await _repository.verifyOtp(
+        phoneNumber: phoneNumber,
         otpCode: otp,
       );
+    } on ServerException catch (e) {
+      if (e.message.contains('not configured on the server') && sl.isRegistered<SupabaseAuthService>()) {
+        return await sl<SupabaseAuthService>().verifyPhoneOtp(
+          normalizedE164Phone: phoneNumber,
+          otpCode: otp,
+        );
+      }
+      rethrow;
     }
-    return 'mock-supabase-token-verified';
   }
 
   Future<bool> register({
@@ -118,6 +138,9 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    if (sl.isRegistered<SocketService>()) {
+      sl<SocketService>().disconnect();
+    }
     await _repository.logout();
     _currentUser = null;
     _status = AuthStatus.unauthenticated;

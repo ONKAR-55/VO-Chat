@@ -6,6 +6,7 @@ import 'package:vo_chat/features/messaging/data/messaging_repository.dart';
 import 'package:vo_chat/features/messaging/data/socket_service.dart';
 import 'package:vo_chat/features/messaging/domain/models/chat_message.dart';
 import 'package:vo_chat/features/messaging/presentation/providers/chat_provider.dart';
+import 'package:vo_chat/features/scv/data/scv_settings_service.dart';
 import 'package:vo_chat/features/scv/presentation/controllers/scv_controller.dart';
 
 class FakeBiometricAuthService implements BiometricAuthService {
@@ -290,6 +291,50 @@ void main() {
 
       expect(scvController.state, ScvState.concealed);
       expect(scvController.isConcealed, isTrue);
+    });
+
+    test('After locking the device timeout ignores transient inactive and conceals on screen lock/pause', () async {
+      scvController.updateSessionTimeout(ScvSessionTimeout.afterDeviceLock);
+      scvController.initialize(true);
+      fakeBio.authSuccess = true;
+      await scvController.requestReveal();
+      expect(scvController.isRevealed, isTrue);
+
+      // Transient inactive (e.g. notification shade / permission prompt) keeps chat revealed
+      scvController.didChangeAppLifecycleState(AppLifecycleState.inactive);
+      expect(scvController.isRevealed, isTrue);
+
+      // Device screen lock / paused state immediately conceals
+      scvController.didChangeAppLifecycleState(AppLifecycleState.paused);
+      expect(scvController.state, ScvState.concealed);
+      expect(scvController.isConcealed, isTrue);
+    });
+
+    test('Timed session timeout conceals only after configured duration elapses', () async {
+      var currentTime = DateTime(2026, 12, 3, 12, 0, 0);
+      final timedController = ScvController(
+        biometricService: fakeBio,
+        sessionTimeout: ScvSessionTimeout.oneMinute,
+        nowProvider: () => currentTime,
+      );
+      timedController.initialize(true);
+      fakeBio.authSuccess = true;
+      await timedController.requestReveal();
+      expect(timedController.isRevealed, isTrue);
+
+      // Pause and resume within 30 seconds -> remains revealed
+      timedController.didChangeAppLifecycleState(AppLifecycleState.paused);
+      currentTime = currentTime.add(const Duration(seconds: 30));
+      timedController.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(timedController.isRevealed, isTrue);
+
+      // Pause and resume after 90 seconds -> conceals
+      timedController.didChangeAppLifecycleState(AppLifecycleState.paused);
+      currentTime = currentTime.add(const Duration(seconds: 90));
+      timedController.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(timedController.isConcealed, isTrue);
+
+      timedController.dispose();
     });
   });
 }

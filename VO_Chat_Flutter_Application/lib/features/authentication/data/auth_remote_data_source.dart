@@ -3,6 +3,13 @@ import '../../../core/network/api_endpoints.dart';
 import '../domain/models/auth_user.dart';
 
 abstract class AuthRemoteDataSource {
+  Future<bool> checkPhoneExists(String phoneNumber);
+  Future<void> sendOtp(String phoneNumber);
+  Future<String> verifyOtp({
+    required String phoneNumber,
+    required String otpCode,
+  });
+
   Future<Map<String, dynamic>> register({
     required String phoneNumber,
     required String password,
@@ -28,6 +35,40 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   AuthRemoteDataSourceImpl(this._client);
 
   @override
+  Future<bool> checkPhoneExists(String phoneNumber) async {
+    final response = await _client.post(
+      ApiEndpoints.authCheckPhone,
+      body: {'phoneNumber': phoneNumber},
+    );
+    final data = response['data'] as Map<String, dynamic>?;
+    return data?['exists'] as bool? ?? false;
+  }
+
+  @override
+  Future<void> sendOtp(String phoneNumber) async {
+    await _client.post(
+      ApiEndpoints.authOtpSend,
+      body: {'phoneNumber': phoneNumber},
+    );
+  }
+
+  @override
+  Future<String> verifyOtp({
+    required String phoneNumber,
+    required String otpCode,
+  }) async {
+    final response = await _client.post(
+      ApiEndpoints.authOtpVerify,
+      body: {
+        'phoneNumber': phoneNumber,
+        'otpCode': otpCode,
+      },
+    );
+    final data = response['data'] as Map<String, dynamic>;
+    return data['verifiedToken'] as String;
+  }
+
+  @override
   Future<Map<String, dynamic>> register({
     required String phoneNumber,
     required String password,
@@ -39,7 +80,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       'phoneNumber': phoneNumber,
       'password': password,
       'device': device,
-      'supabaseToken': supabaseToken ?? 'mock-supabase-token-verified',
+      if (supabaseToken != null && supabaseToken.isNotEmpty) 'supabaseToken': supabaseToken,
     };
     if (displayName != null) {
       body['displayName'] = displayName;

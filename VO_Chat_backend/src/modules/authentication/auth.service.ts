@@ -10,8 +10,9 @@ import {
   encryptPhoneNumber,
   decryptPhoneNumber,
   verifySupabasePhoneToken,
+  generateVerifiedPhoneProofToken,
 } from '../../common/auth/crypto.js';
-import { ConflictError, UnauthorizedError, NotFoundError } from '../../common/errors/index.js';
+import { ConflictError, UnauthorizedError, BadRequestError } from '../../common/errors/index.js';
 import { env } from '../../config/index.js';
 import { RegisterInput, LoginInput } from './auth.schemas.js';
 
@@ -35,6 +36,91 @@ export interface AuthResult {
 }
 
 export class AuthService {
+  async checkPhoneExists(phoneNumber: string): Promise<boolean> {
+    const normalizedPhone = normalizePhoneNumber(phoneNumber);
+    const phoneHash = hashPhoneNumber(normalizedPhone);
+    const existing = await pool.query(
+      'SELECT id FROM users WHERE phone_number_hash = $1 OR phone_number = $2 LIMIT 1;',
+      [phoneHash, normalizedPhone]
+    );
+    return existing.rows.length > 0;
+  }
+
+  async sendPhoneOtp(phoneNumber: string, rejectIfRegistered = false): Promise<void> {
+    const normalizedPhone = normalizePhoneNumber(phoneNumber);
+    if (rejectIfRegistered && (await this.checkPhoneExists(normalizedPhone))) {
+      throw new ConflictError('An account with this phone number already exists');
+    }
+
+    const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+    if (!env.SUPABASE_URL || !apiKey) {
+      if (env.NODE_ENV === 'production') {
+        throw new BadRequestError('Supabase phone verification is not configured on the server');
+      }
+      return;
+    }
+
+    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/otp`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: apiKey,
+      },
+      body: JSON.stringify({
+        phone: normalizedPhone,
+        create_user: true,
+      }),
+    });
+
+    if (!res.ok) {
+      const errBody = await res.text().catch(() => '');
+      throw new BadRequestError(
+        `Failed to dispatch OTP SMS (${res.status})${errBody ? `: ${errBody}` : ''}`
+      );
+    }
+  }
+
+  async verifyPhoneOtp(phoneNumber: string, otpCode: string): Promise<string> {
+    const normalizedPhone = normalizePhoneNumber(phoneNumber);
+    const apiKey = env.SUPABASE_ANON_KEY || env.SUPABASE_PUBLISHABLE_KEY;
+
+    if (!env.SUPABASE_URL || !apiKey) {
+      if (env.NODE_ENV === 'test' || (env.NODE_ENV === 'development' && env.ALLOW_DEV_MOCK_OTP)) {
+        return generateVerifiedPhoneProofToken(normalizedPhone);
+      }
+      throw new UnauthorizedError('Supabase phone verification is not configured on the server');
+    }
+
+    const res = await fetch(`${env.SUPABASE_URL}/auth/v1/verify`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: apiKey,
+      },
+      body: JSON.stringify({
+        phone: normalizedPhone,
+        token: otpCode,
+        type: 'sms',
+      }),
+    });
+
+    if (!res.ok) {
+      throw new UnauthorizedError('Invalid or expired OTP code');
+    }
+
+    const data = (await res.json()) as {
+      access_token?: string;
+      user?: { phone?: string; phone_confirmed_at?: string | null };
+    };
+
+    const verifiedPhone = data.user?.phone ? normalizePhoneNumber(data.user.phone) : '';
+    if (!verifiedPhone || verifiedPhone !== normalizedPhone || !data.user?.phone_confirmed_at) {
+      throw new UnauthorizedError('Server OTP verification failed for this phone number');
+    }
+
+    return generateVerifiedPhoneProofToken(normalizedPhone);
+  }
+
   async register(input: RegisterInput, ipAddress?: string, userAgent?: string): Promise<AuthResult> {
     // CR-001: Enforce server-side Supabase Phone OTP verification
     await verifySupabasePhoneToken(input.supabaseToken, input.phoneNumber);
@@ -55,15 +141,25 @@ export class AuthService {
 
     const { hash, salt } = await hashPassword(input.password);
 
-    return withTransaction(async (client) => {
-      // Create user with encrypted phone and deterministic hash (CR-002)
-      const userRes = await client.query<{ id: string; phone_number_encrypted: string; display_name: string | null }>(
-        `INSERT INTO users (phone_number_encrypted, phone_number_hash, password_hash, password_salt, display_name)
-         VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, phone_number_encrypted, display_name;`,
-        [phoneEncrypted, phoneHash, hash, salt, input.displayName ?? null]
-      );
-      const user = userRes.rows[0];
+    try {
+      return await withTransaction(async (client) => {
+        // Re-check inside transaction + handle DB unique violation cleanly
+        const txExisting = await client.query(
+          'SELECT id FROM users WHERE phone_number_hash = $1 OR phone_number = $2;',
+          [phoneHash, normalizedPhone]
+        );
+        if (txExisting.rows.length > 0) {
+          throw new ConflictError('An account with this phone number already exists');
+        }
+
+        // Create user with encrypted phone and deterministic hash (CR-002)
+        const userRes = await client.query<{ id: string; phone_number_encrypted: string; display_name: string | null }>(
+          `INSERT INTO users (phone_number_encrypted, phone_number_hash, password_hash, password_salt, display_name)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id, phone_number_encrypted, display_name;`,
+          [phoneEncrypted, phoneHash, hash, salt, input.displayName ?? null]
+        );
+        const user = userRes.rows[0];
 
       // Upsert device
       const deviceRes = await client.query<{ id: string; device_identifier: string; device_name: string; platform: string }>(
@@ -113,7 +209,13 @@ export class AuthService {
           expiresIn: env.ACCESS_TOKEN_EXPIRY_SECONDS,
         },
       };
-    });
+      });
+    } catch (err) {
+      if ((err as { code?: string })?.code === '23505') {
+        throw new ConflictError('An account with this phone number already exists');
+      }
+      throw err;
+    }
   }
 
   async login(input: LoginInput, ipAddress?: string, userAgent?: string): Promise<AuthResult> {
@@ -260,16 +362,36 @@ export class AuthService {
     };
   }
 
-  async logout(sessionId: string): Promise<void> {
-    await pool.query(
-      `UPDATE sessions SET is_revoked = TRUE, updated_at = NOW() WHERE id = $1;`,
+  async logout(sessionId: string, fallbackDeviceId?: string): Promise<void> {
+    const res = await pool.query<{ device_id: string }>(
+      `UPDATE sessions SET is_revoked = TRUE, updated_at = NOW() WHERE id = $1 RETURNING device_id;`,
       [sessionId]
     );
+
+    const targetDeviceId = res.rows[0]?.device_id ?? fallbackDeviceId;
+    if (targetDeviceId) {
+      const remaining = await pool.query<{ id: string }>(
+        `SELECT id FROM sessions
+         WHERE device_id = $1 AND is_revoked = FALSE AND (expires_at IS NULL OR expires_at > NOW())
+         LIMIT 1;`,
+        [targetDeviceId]
+      );
+      if (remaining.rows.length === 0) {
+        await pool.query(
+          `UPDATE devices SET is_active = FALSE, push_token = NULL, updated_at = NOW() WHERE id = $1;`,
+          [targetDeviceId]
+        );
+      }
+    }
   }
 
   async revokeAllUserSessions(userId: string): Promise<void> {
     await pool.query(
       `UPDATE sessions SET is_revoked = TRUE, updated_at = NOW() WHERE user_id = $1;`,
+      [userId]
+    );
+    await pool.query(
+      `UPDATE devices SET is_active = FALSE, push_token = NULL, updated_at = NOW() WHERE user_id = $1;`,
       [userId]
     );
   }

@@ -48,6 +48,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     try {
       final authProvider = context.read<AuthProvider>();
+
+      // Prevent duplicate registration and wasted OTP SMS for already-registered numbers
+      final alreadyExists = await authProvider.checkPhoneRegistered(fullPhone);
+      if (alreadyExists) {
+        if (mounted) {
+          setState(() {
+            _isSendingOtp = false;
+            _localError = 'An account with this phone number already exists. Please Sign In.';
+          });
+        }
+        return;
+      }
+
       await authProvider.sendOtp(fullPhone);
 
       if (mounted) {
@@ -67,9 +80,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final msg = e.toString().replaceFirst('ServerException:', '').replaceFirst('AppException:', '').trim();
         setState(() {
           _isSendingOtp = false;
-          _localError = 'Failed to send verification SMS: $e';
+          _localError = msg.isNotEmpty ? msg : 'Failed to send verification SMS';
         });
       }
     }

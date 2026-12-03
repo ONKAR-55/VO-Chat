@@ -3,6 +3,9 @@ class ApiEndpoints {
   static const String ready = '/ready';
 
   // Future phase endpoints
+  static const String authCheckPhone = '/auth/check-phone';
+  static const String authOtpSend = '/auth/otp/send';
+  static const String authOtpVerify = '/auth/otp/verify';
   static const String authRegister = '/auth/register';
   static const String authLogin = '/auth/login';
   static const String authRefresh = '/auth/refresh';

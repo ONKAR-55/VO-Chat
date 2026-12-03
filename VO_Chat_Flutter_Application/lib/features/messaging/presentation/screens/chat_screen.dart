@@ -16,6 +16,7 @@ import '../../data/key_bundles_remote_data_source.dart';
 import '../../data/messaging_repository.dart';
 import '../../data/socket_service.dart';
 import '../../domain/models/chat_message.dart';
+import '../../../scv/data/scv_settings_service.dart';
 import '../../../scv/presentation/controllers/scv_controller.dart';
 import '../../../scv/presentation/widgets/scv_concealed_view.dart';
 import '../providers/chat_provider.dart';
@@ -53,13 +54,25 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           ? sl<BiometricAuthService>()
           : LocalBiometricAuthService(),
     );
+    _scvController.addListener(_onScvStateChanged);
 
     _loadConversationInfo();
+  }
+
+  void _onScvStateChanged() {
+    if (_scvController.isScvEnabled && _scvController.isConcealed && !_chatProvider.isConcealed) {
+      _chatProvider.concealMessages();
+    }
   }
 
   Future<void> _loadConversationInfo() async {
     final repo = sl<ConversationsRepository>();
     final currentUserId = context.read<AuthProvider>().currentUser?.id ?? '';
+
+    if (sl.isRegistered<ScvSettingsService>()) {
+      final timeout = await sl<ScvSettingsService>().getSessionTimeout();
+      _scvController.updateSessionTimeout(timeout);
+    }
 
     try {
       final conv = await repo.getConversation(widget.conversationId);
@@ -93,6 +106,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     _scrollController.dispose();
     _chatProvider.concealMessages();
     _chatProvider.dispose();
+    _scvController.removeListener(_onScvStateChanged);
     _scvController.dispose();
     super.dispose();
   }
@@ -231,12 +245,6 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               ),
           ],
         ),
-        onAppBackgrounded: () {
-          if (_scvController.isScvEnabled) {
-            _scvController.conceal();
-            _chatProvider.concealMessages();
-          }
-        },
         body: _isLoadingConv
             ? const VoLoadingIndicator(message: 'Opening conversation...')
             : AnimatedBuilder(

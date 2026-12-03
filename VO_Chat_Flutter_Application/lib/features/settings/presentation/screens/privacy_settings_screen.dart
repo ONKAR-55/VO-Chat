@@ -5,6 +5,7 @@ import '../../../../core/di/service_locator.dart';
 import '../../../../core/widgets/vo_scaffold.dart';
 import '../../../../core/widgets/vo_text_field.dart';
 import '../../../identity/data/users_repository.dart';
+import '../../../scv/data/scv_settings_service.dart';
 
 class PrivacySettingsScreen extends StatefulWidget {
   const PrivacySettingsScreen({super.key});
@@ -15,9 +16,12 @@ class PrivacySettingsScreen extends StatefulWidget {
 
 class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   final _usersRepo = sl<UsersRepository>();
+  final _scvSettings = sl.isRegistered<ScvSettingsService>()
+      ? sl<ScvSettingsService>()
+      : ScvSettingsService();
 
   bool _defaultScv = true;
-  String _sessionTimeout = 'Immediately';
+  String _sessionTimeout = ScvSessionTimeout.immediately.label;
   String _pinCode = '••••';
   List<Map<String, dynamic>> _blockedUsers = [];
   bool _isLoadingBlocked = true;
@@ -25,7 +29,19 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
   @override
   void initState() {
     super.initState();
+    _loadScvPreferences();
     _loadBlockedUsers();
+  }
+
+  Future<void> _loadScvPreferences() async {
+    final defaultScv = await _scvSettings.getDefaultScvEnabled();
+    final timeout = await _scvSettings.getSessionTimeout();
+    if (mounted) {
+      setState(() {
+        _defaultScv = defaultScv;
+        _sessionTimeout = timeout.label;
+      });
+    }
   }
 
   Future<void> _loadBlockedUsers() async {
@@ -208,36 +224,38 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
             ),
             value: _defaultScv,
             activeThumbColor: AppColors.secureGreen,
-            onChanged: (val) {
+            onChanged: (val) async {
               setState(() {
                 _defaultScv = val;
               });
+              await _scvSettings.setDefaultScvEnabled(val);
             },
           ),
           ListTile(
             leading: const Icon(Icons.timer_outlined, color: AppColors.primary),
             title: const Text('Visibility Session Timeout'),
-            subtitle: Text('Lock chat after: $_sessionTimeout'),
+            subtitle: Text(
+              _sessionTimeout == ScvSessionTimeout.afterDeviceLock.label
+                  ? 'Lock chat when device screen locks'
+                  : 'Lock chat after: $_sessionTimeout',
+            ),
             trailing: DropdownButton<String>(
               value: _sessionTimeout,
               underline: const SizedBox.shrink(),
-              items: const [
-                DropdownMenuItem(
-                  value: 'Immediately',
-                  child: Text('Immediately'),
-                ),
-                DropdownMenuItem(value: '1 minute', child: Text('1 minute')),
-                DropdownMenuItem(value: '5 minutes', child: Text('5 minutes')),
-                DropdownMenuItem(
-                  value: '15 minutes',
-                  child: Text('15 minutes'),
-                ),
-              ],
-              onChanged: (val) {
+              items: ScvSessionTimeout.values
+                  .map(
+                    (option) => DropdownMenuItem(
+                      value: option.label,
+                      child: Text(option.label),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (val) async {
                 if (val != null) {
                   setState(() {
                     _sessionTimeout = val;
                   });
+                  await _scvSettings.setSessionTimeout(ScvSessionTimeout.fromLabel(val));
                 }
               },
             ),

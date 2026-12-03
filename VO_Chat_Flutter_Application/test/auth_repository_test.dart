@@ -9,6 +9,17 @@ import 'package:vo_chat/features/authentication/domain/models/auth_user.dart';
 
 class FakeAuthRemoteDataSource implements AuthRemoteDataSource {
   @override
+  Future<bool> checkPhoneExists(String phoneNumber) async => false;
+
+  @override
+  Future<void> sendOtp(String phoneNumber) async {}
+
+  @override
+  Future<String> verifyOtp({required String phoneNumber, required String otpCode}) async {
+    return 'mock-supabase-token-verified';
+  }
+
+  @override
   Future<Map<String, dynamic>> login({
     required String phoneNumber,
     required String password,

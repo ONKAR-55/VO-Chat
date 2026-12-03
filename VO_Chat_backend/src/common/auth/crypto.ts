@@ -211,11 +211,96 @@ export interface VerifySupabaseTokenOptions {
   supabaseApiKey?: string;
 }
 
+// Single-use OTP token replay protection (cleared automatically on expiry window)
+const consumedOtpTokens = new Map<string, number>();
+
+function consumeOtpTokenId(tokenKey: string, expUnixSec: number): void {
+  const now = Math.floor(Date.now() / 1000);
+  if (consumedOtpTokens.size > 10000) {
+    for (const [k, exp] of consumedOtpTokens.entries()) {
+      if (exp < now) consumedOtpTokens.delete(k);
+    }
+  }
+  if (consumedOtpTokens.has(tokenKey)) {
+    throw new UnauthorizedError('OTP verification token has already been used');
+  }
+  consumedOtpTokens.set(tokenKey, expUnixSec);
+}
+
 /**
- * Verifies Supabase Phone OTP Session Token (CR-001).
+ * Generates a short-lived, single-use server-signed proof token after the backend
+ * directly verifies a 6-digit SMS OTP with Supabase Auth.
+ */
+export function generateVerifiedPhoneProofToken(phone: string): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'VO_OTP_PROOF' })).toString('base64url');
+  const payload = Buffer.from(
+    JSON.stringify({
+      purpose: 'phone_otp_verified',
+      phoneHash: hashPhoneNumber(phone),
+      jti: crypto.randomUUID(),
+      iat: now,
+      exp: now + 600, // 10 minutes
+    })
+  ).toString('base64url');
+  const data = `${header}.${payload}`;
+  const sig = crypto.createHmac('sha256', env.JWT_SECRET).update(data).digest('base64url');
+  return `${data}.${sig}`;
+}
+
+function verifyServerPhoneProofToken(token: string, normalizedExpected: string): boolean | null {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+
+  let header: { alg?: string; typ?: string } = {};
+  try {
+    header = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')) as { alg?: string; typ?: string };
+  } catch {
+    return null;
+  }
+
+  if (header.typ !== 'VO_OTP_PROOF' || header.alg !== 'HS256') {
+    return null;
+  }
+
+  const data = `${parts[0]}.${parts[1]}`;
+  const expectedSig = crypto.createHmac('sha256', env.JWT_SECRET).update(data).digest('base64url');
+  const sigBuf = Buffer.from(parts[2]);
+  const expectedBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+    throw new UnauthorizedError('Invalid server OTP proof signature');
+  }
+
+  const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as {
+    purpose?: string;
+    phoneHash?: string;
+    jti?: string;
+    exp?: number;
+  };
+
+  const now = Math.floor(Date.now() / 1000);
+  if (
+    payload.purpose !== 'phone_otp_verified' ||
+    typeof payload.exp !== 'number' ||
+    payload.exp < now ||
+    !payload.jti
+  ) {
+    throw new UnauthorizedError('OTP verification proof has expired or is invalid');
+  }
+
+  if (payload.phoneHash !== hashPhoneNumber(normalizedExpected)) {
+    throw new UnauthorizedError('Phone number does not match verified OTP proof');
+  }
+
+  consumeOtpTokenId(`proof:${payload.jti}`, payload.exp);
+  return true;
+}
+
+/**
+ * Verifies Supabase Phone OTP Session Token or Server OTP Proof Token (CR-001).
  * - Rejects mock/test tokens in production.
- * - Verifies HS256 JWT signature when SUPABASE_JWT_SECRET is set, or validates via Supabase /auth/v1/user.
- * - Never trusts unverified base64 JWT payloads.
+ * - Rejects unverified JWT payloads, missing exp, or unconfirmed user_metadata phones.
+ * - Enforces single-use replay protection.
  */
 export async function verifySupabasePhoneToken(
   token: string | undefined,
@@ -232,6 +317,12 @@ export async function verifySupabasePhoneToken(
   const jwtSecret = options?.supabaseJwtSecret ?? env.SUPABASE_JWT_SECRET;
   const supabaseUrl = options?.supabaseUrl ?? env.SUPABASE_URL;
   const apiKey = options?.supabaseApiKey ?? env.SUPABASE_ANON_KEY ?? env.SUPABASE_PUBLISHABLE_KEY;
+
+  // 0. Check server-issued single-use OTP proof token first
+  const serverProof = verifyServerPhoneProofToken(token, normalizedExpected);
+  if (serverProof === true) {
+    return true;
+  }
 
   // 1. Mock/Test mode support ONLY in test environment (or explicitly enabled in dev)
   const isMockAllowed = nodeEnv === 'test' || (nodeEnv === 'development' && allowDevMockOtp);
@@ -268,26 +359,35 @@ export async function verifySupabasePhoneToken(
 
       let payload: {
         phone?: string;
-        user_metadata?: { phone?: string };
+        role?: string;
         exp?: number;
+        jti?: string;
       };
       try {
         payload = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
           phone?: string;
-          user_metadata?: { phone?: string };
+          role?: string;
           exp?: number;
+          jti?: string;
         };
       } catch {
         throw new UnauthorizedError('Invalid Supabase verification token payload');
       }
 
       const now = Math.floor(Date.now() / 1000);
-      if (payload.exp && payload.exp < now) {
+      if (typeof payload.exp !== 'number' || payload.exp < now) {
         throw new UnauthorizedError('Supabase phone verification session has expired');
       }
 
-      const claimPhone = normalizePhoneNumber(payload.phone || payload.user_metadata?.phone || '');
+      if (payload.role && payload.role !== 'authenticated') {
+        throw new UnauthorizedError('Supabase token is not an authenticated session');
+      }
+
+      // Only trust top-level verified phone claim (never user_metadata)
+      const claimPhone = normalizePhoneNumber(payload.phone || '');
       if (claimPhone && claimPhone === normalizedExpected) {
+        const replayKey = payload.jti ? `jti:${payload.jti}` : `tok:${hashRefreshToken(token)}`;
+        consumeOtpTokenId(replayKey, payload.exp);
         return true;
       }
 
@@ -295,7 +395,7 @@ export async function verifySupabasePhoneToken(
     }
   }
 
-  // 3. Authoritative verification with Supabase Auth API (handles ES256/RS256 & live revocation)
+  // 3. Authoritative verification with Supabase Auth API (handles ES256/RS256 & live confirmation)
   if (supabaseUrl && apiKey) {
     try {
       const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
@@ -310,7 +410,12 @@ export async function verifySupabasePhoneToken(
           phone?: string;
           phone_confirmed_at?: string | null;
         };
-        if (userData.phone && normalizePhoneNumber(userData.phone) === normalizedExpected) {
+        if (
+          userData.phone &&
+          userData.phone_confirmed_at &&
+          normalizePhoneNumber(userData.phone) === normalizedExpected
+        ) {
+          consumeOtpTokenId(`tok:${hashRefreshToken(token)}`, Math.floor(Date.now() / 1000) + 900);
           return true;
         }
       }

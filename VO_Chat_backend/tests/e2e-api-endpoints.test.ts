@@ -198,7 +198,7 @@ describe('Phase 7 Comprehensive Backend Endpoints E2E Suite', () => {
       }
 
       // 9. Devices: List user devices
-      if (q.includes('from devices where user_id = $1 order by last_seen_at desc')) {
+      if (q.includes('from devices where user_id = $1')) {
         const devs = Array.from(mockDb.devices.values()).filter((d) => d.user_id === params[0] && d.is_active);
         return { rows: devs } as any;
       }
@@ -226,14 +226,35 @@ describe('Phase 7 Comprehensive Backend Endpoints E2E Suite', () => {
         return { rows: [] } as any;
       }
 
-      // 13. Devices: Revoke device
+      // 13. Devices: Revoke or deactivate device on logout
       if (q.includes('update devices set is_active = false') && q.includes('where id = $1')) {
         const dev = mockDb.devices.get(params[0] as string);
-        if (dev) dev.is_active = false;
+        if (dev) {
+          dev.is_active = false;
+          dev.push_token = null;
+        }
         return { rows: [] } as any;
       }
 
-      // 14. Sessions: Revoke sessions for device
+      // 14. Sessions: Revoke session on logout
+      if (q.includes('update sessions set is_revoked = true') && q.includes('where id = $1')) {
+        const sess = mockDb.sessions.get(params[0] as string);
+        if (sess) {
+          sess.is_revoked = true;
+          return { rows: [{ device_id: sess.device_id }] } as any;
+        }
+        return { rows: [] } as any;
+      }
+
+      // 14b. Sessions: Check active sessions remaining for device
+      if (q.includes('from sessions') && q.includes('where device_id = $1') && q.includes('is_revoked = false')) {
+        const remaining = Array.from(mockDb.sessions.values()).filter(
+          (s) => s.device_id === params[0] && !s.is_revoked
+        );
+        return { rows: remaining } as any;
+      }
+
+      // 14c. Sessions: Revoke sessions for device
       if (q.includes('update sessions set is_revoked = true where device_id = $1')) {
         for (const sess of mockDb.sessions.values()) {
           if (sess.device_id === params[0]) sess.is_revoked = true;
@@ -516,6 +537,26 @@ describe('Phase 7 Comprehensive Backend Endpoints E2E Suite', () => {
       assert.equal(res.status, 422);
     });
 
+    test('POST /api/v1/auth/check-phone prevents duplicate registration before OTP', async () => {
+      const existingRes = await fetch(`${baseUrl}/api/v1/auth/check-phone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber: '+10000000001' }),
+      });
+      assert.equal(existingRes.status, 200);
+      const existingJson = await existingRes.json() as { data: { exists: boolean } };
+      assert.equal(existingJson.data.exists, true);
+
+      const newRes = await fetch(`${baseUrl}/api/v1/auth/check-phone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phoneNumber: '+10000009999' }),
+      });
+      assert.equal(newRes.status, 200);
+      const newJson = await newRes.json() as { data: { exists: boolean } };
+      assert.equal(newJson.data.exists, false);
+    });
+
     test('POST /api/v1/auth/register rejects duplicate phone number with verified token', async () => {
       const res = await fetch(`${baseUrl}/api/v1/auth/register`, {
         method: 'POST',
@@ -721,6 +762,49 @@ describe('Phase 7 Comprehensive Backend Endpoints E2E Suite', () => {
       });
       assert.equal(res.status, 200);
       assert.equal(mockDb.devices.get(aliceDeviceId)?.push_token, null);
+    });
+
+    test('Second device logout marks device inactive so it is not shown as active', async () => {
+      const loginRes = await fetch(`${baseUrl}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phoneNumber: '+19998887777',
+          password: 'BrandNewSecurePass456!',
+          device: {
+            identifier: 'alice-second-tablet',
+            name: 'Alice Tablet',
+            platform: 'android',
+          },
+        }),
+      });
+      assert.equal(loginRes.status, 200);
+      const loginJson = await loginRes.json() as {
+        data: { device: { id: string }; tokens: { accessToken: string } };
+      };
+      const secondDeviceId = loginJson.data.device.id;
+      const secondToken = loginJson.data.tokens.accessToken;
+
+      // Both devices should appear before logout
+      const beforeRes = await fetch(`${baseUrl}/api/v1/devices`, {
+        headers: { Authorization: `Bearer ${aliceAccessToken}` },
+      });
+      const beforeJson = await beforeRes.json() as { data: Array<{ id: string }> };
+      assert.ok(beforeJson.data.some((d) => d.id === secondDeviceId));
+
+      // Logout from second device
+      const logoutRes = await fetch(`${baseUrl}/api/v1/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${secondToken}` },
+      });
+      assert.equal(logoutRes.status, 200);
+
+      // Second device must no longer appear as active
+      const afterRes = await fetch(`${baseUrl}/api/v1/devices`, {
+        headers: { Authorization: `Bearer ${aliceAccessToken}` },
+      });
+      const afterJson = await afterRes.json() as { data: Array<{ id: string }> };
+      assert.equal(afterJson.data.some((d) => d.id === secondDeviceId), false);
     });
   });
 

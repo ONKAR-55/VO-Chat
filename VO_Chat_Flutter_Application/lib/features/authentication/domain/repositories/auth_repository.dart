@@ -3,6 +3,12 @@ import '../models/auth_user.dart';
 abstract class AuthRepository {
   Future<AuthUser?> getCurrentUser();
   Future<bool> isAuthenticated();
+  Future<bool> checkPhoneExists(String phoneNumber);
+  Future<void> sendOtp(String phoneNumber);
+  Future<String> verifyOtp({
+    required String phoneNumber,
+    required String otpCode,
+  });
   Future<AuthUser> register({
     required String phoneNumber,
     required String password,

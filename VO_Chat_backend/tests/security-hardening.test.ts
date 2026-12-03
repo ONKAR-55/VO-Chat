@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import {
   verifySupabasePhoneToken,
+  generateVerifiedPhoneProofToken,
   encryptPhoneNumber,
   decryptPhoneNumber,
 } from '../src/common/auth/crypto.js';
@@ -116,5 +117,54 @@ describe('Phase 7 Security Hardening Verification', () => {
     const parts = encrypted.split(':');
     const tampered = `${parts[0]}:${parts[1]}:${'f'.repeat(parts[2].length)}`;
     assert.equal(decryptPhoneNumber(tampered), '');
+  });
+
+  test('rejects JWT with only user_metadata.phone or missing exp', async () => {
+    const metaOnlyJwt = createSignedSupabaseJwt(
+      { user_metadata: { phone: '+919876543210' }, role: 'authenticated', exp: Math.floor(Date.now() / 1000) + 300 },
+      testSecret
+    );
+    await assert.rejects(
+      () =>
+        verifySupabasePhoneToken(metaOnlyJwt, '+919876543210', {
+          nodeEnv: 'production',
+          allowDevMockOtp: false,
+          supabaseJwtSecret: testSecret,
+        }),
+      UnauthorizedError
+    );
+
+    const noExpJwt = createSignedSupabaseJwt(
+      { phone: '+919876543210', role: 'authenticated' },
+      testSecret
+    );
+    await assert.rejects(
+      () =>
+        verifySupabasePhoneToken(noExpJwt, '+919876543210', {
+          nodeEnv: 'production',
+          allowDevMockOtp: false,
+          supabaseJwtSecret: testSecret,
+        }),
+      UnauthorizedError
+    );
+  });
+
+  test('server-signed OTP proof token is verified and single-use against replay', async () => {
+    const proof = generateVerifiedPhoneProofToken('+919876543210');
+    const firstUse = await verifySupabasePhoneToken(proof, '+919876543210', {
+      nodeEnv: 'production',
+      allowDevMockOtp: false,
+    });
+    assert.equal(firstUse, true);
+
+    // Replay with the same proof token must fail
+    await assert.rejects(
+      () =>
+        verifySupabasePhoneToken(proof, '+919876543210', {
+          nodeEnv: 'production',
+          allowDevMockOtp: false,
+        }),
+      UnauthorizedError
+    );
   });
 });

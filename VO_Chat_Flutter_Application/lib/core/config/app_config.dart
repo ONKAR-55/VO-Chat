@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 enum Environment {
@@ -7,6 +8,11 @@ enum Environment {
 }
 
 class AppConfig {
+  static const String defaultProdApiUrl = 'https://vo-chat-server.onrender.com/api/v1';
+  static const String defaultProdSocketUrl = 'https://vo-chat-server.onrender.com';
+  static const String defaultDevApiUrl = 'http://10.0.2.2:3000/api/v1';
+  static const String defaultDevSocketUrl = 'http://10.0.2.2:3000';
+
   final Environment environment;
   final String appName;
   final String apiBaseUrl;
@@ -28,12 +34,12 @@ class AppConfig {
   });
 
   /// Factory configured from flutter_dotenv (.env file) with fallback
-  /// to compile-time flags (--dart-define) and safe dev defaults.
+  /// to compile-time flags (--dart-define) and environment-appropriate defaults.
   factory AppConfig.load() {
     final envMap = dotenv.isInitialized ? dotenv.env : const <String, String>{};
 
     final envStr = envMap['VO_ENV'] ??
-        const String.fromEnvironment('VO_ENV', defaultValue: 'dev');
+        const String.fromEnvironment('VO_ENV', defaultValue: kReleaseMode ? 'prod' : 'dev');
 
     final env = switch (envStr.toLowerCase()) {
       'prod' || 'production' => Environment.prod,
@@ -41,13 +47,18 @@ class AppConfig {
       _ => Environment.dev,
     };
 
-    const defaultDevApi = 'http://10.0.2.2:3000/api/v1';
-    const defaultDevSocket = 'http://10.0.2.2:3000';
+    final fallbackApi = env == Environment.prod ? defaultProdApiUrl : defaultDevApiUrl;
+    final fallbackSocket = env == Environment.prod ? defaultProdSocketUrl : defaultDevSocketUrl;
 
-    final apiUrl = envMap['VO_API_URL'] ??
-        const String.fromEnvironment('VO_API_URL', defaultValue: defaultDevApi);
-    final socketUrl = envMap['VO_SOCKET_URL'] ??
-        const String.fromEnvironment('VO_SOCKET_URL', defaultValue: defaultDevSocket);
+    const defineApi = String.fromEnvironment('VO_API_URL');
+    const defineSocket = String.fromEnvironment('VO_SOCKET_URL');
+
+    final apiUrl = (envMap['VO_API_URL'] != null && envMap['VO_API_URL']!.isNotEmpty)
+        ? envMap['VO_API_URL']!
+        : (defineApi.isNotEmpty ? defineApi : fallbackApi);
+    final socketUrl = (envMap['VO_SOCKET_URL'] != null && envMap['VO_SOCKET_URL']!.isNotEmpty)
+        ? envMap['VO_SOCKET_URL']!
+        : (defineSocket.isNotEmpty ? defineSocket : fallbackSocket);
 
     final supabaseUrl = envMap['SUPABASE_URL'] ??
         const String.fromEnvironment('SUPABASE_URL', defaultValue: '');

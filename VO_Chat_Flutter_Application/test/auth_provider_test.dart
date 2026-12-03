@@ -15,6 +15,17 @@ class MockAuthRepository implements AuthRepository {
   Future<bool> isAuthenticated() async => authenticated;
 
   @override
+  Future<bool> checkPhoneExists(String phoneNumber) async => false;
+
+  @override
+  Future<void> sendOtp(String phoneNumber) async {}
+
+  @override
+  Future<String> verifyOtp({required String phoneNumber, required String otpCode}) async {
+    return 'mock-supabase-token-verified';
+  }
+
+  @override
   Future<AuthUser> login({required String phoneNumber, required String password}) async {
     if (shouldFail) throw Exception('Invalid credentials');
     authenticated = true;

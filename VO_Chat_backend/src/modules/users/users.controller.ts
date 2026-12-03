@@ -375,6 +375,10 @@ export async function changePhone(req: Request, res: Response, next: NextFunctio
       message: 'Phone number updated successfully',
     });
   } catch (err) {
+    if ((err as { code?: string })?.code === '23505') {
+      next(new ConflictError('An account with this new phone number already exists'));
+      return;
+    }
     next(err);
   }
 }

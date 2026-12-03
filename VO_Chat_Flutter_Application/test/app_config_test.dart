@@ -48,5 +48,18 @@ VO_ENV=staging
       expect(config.hasSupabaseConfig, isTrue);
       expect(config.environment, Environment.staging);
     });
+
+    test('Production environment defaults to Render server URL when VO_API_URL is omitted', () {
+      dotenv.loadFromString(
+        envString: '''
+VO_ENV=prod
+''',
+      );
+
+      final config = AppConfig.load();
+      expect(config.environment, Environment.prod);
+      expect(config.apiBaseUrl, 'https://vo-chat-server.onrender.com/api/v1');
+      expect(config.socketBaseUrl, 'https://vo-chat-server.onrender.com');
+    });
   });
 }
