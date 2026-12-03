@@ -24,7 +24,7 @@ class AppConfig {
     this.supabaseUrl = '',
     this.supabasePublishableKey = '',
     this.enableDebugLogging = true,
-    this.networkTimeout = const Duration(seconds: 15),
+    this.networkTimeout = const Duration(seconds: 45),
   });
 
   /// Factory configured from flutter_dotenv (.env file) with fallback

@@ -32,7 +32,7 @@ const envSchema = z.object({
   DB_SSL_CA: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().positive().default(20),
   DB_POOL_IDLE_TIMEOUT_MS: z.coerce.number().int().positive().default(30000),
-  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  DB_POOL_CONNECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   
   // Auth & Token Security
   JWT_SECRET: z.string().min(16).default(DEFAULT_DEV_JWT_SECRET),

@@ -24,9 +24,20 @@ const sslConfig = shouldUseSsl
     }
   : false;
 
+const sanitizeConnectionString = (rawUrl: string): string => {
+  if (env.DB_SSL_REJECT_UNAUTHORIZED) return rawUrl;
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.delete('sslmode');
+    return parsed.toString();
+  } catch {
+    return rawUrl;
+  }
+};
+
 const poolConfig: pg.PoolConfig = env.DATABASE_URL
   ? {
-      connectionString: env.DATABASE_URL,
+      connectionString: sanitizeConnectionString(env.DATABASE_URL),
       ssl: sslConfig,
       max: env.DB_POOL_MAX,
       idleTimeoutMillis: env.DB_POOL_IDLE_TIMEOUT_MS,
